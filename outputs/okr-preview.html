@@ -87,7 +87,13 @@
   .history-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 5px 0; border-top: 1px solid var(--border); }
   .muted, small { color: var(--indigo); }
   .card-marker { display: inline-grid; place-items: center; min-height: 22px; padding: 2px 6px; border-radius: var(--control-radius); background: #f0f1f3; color: #475268; font-size: .77rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-  .card-marker.published { width: 22px; height: 22px; padding: 0; color: #fff; background: var(--published-blue); font-size: 13px; font-weight: 800; line-height: 1; -webkit-text-stroke: 1.4px #5274a3; paint-order: stroke fill; }
+  .card-marker.published { width:22px; height:22px; padding:0; color:white; background:#38639a; }
+  .card-marker.published::before {
+    content:''; width:9px; height:5px; border-left:2px solid currentColor;
+    border-bottom:2px solid currentColor; transform:translateY(-1px) rotate(-45deg);
+  }
+  .card-marker.company-level { background:#e0ebff; color:#254a7b; }
+  .card-marker.team-level { background:#eee4fa; color:#603c86; }
   .result-summary { width: 100%; margin-top: 9px; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
   .result-summary th, .result-summary td { padding: 4px 3px; border-bottom: 1px solid var(--border); text-align: end; }
   .result-summary tr > :first-child { text-align: start; padding-inline-start: 0; overflow-wrap: anywhere; }
@@ -251,6 +257,56 @@
     .objective-actions { padding:10px; }
     .objective-summary { gap:6px; font-size:12px; }
   }
+  /* Keep the native keyboard and touch behavior of select controls. */
+  select, .quarter-switcher select, .filters select {
+    appearance:none; padding-inline:10px 30px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' stroke='%23304064' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+    background-position:left 10px center; background-size:14px; background-repeat:no-repeat;
+  }
+  @supports (appearance:base-select) {
+    select, .quarter-switcher select, .filters select, select::picker(select) { appearance:base-select; }
+    select::picker-icon { display:none; }
+    select::picker(select) {
+      padding:5px; background:#f6f9ff; color:var(--indigo); border:1px solid #ccd7e8;
+      border-radius:14px; box-shadow:0 10px 26px #162c4926; max-height:min(340px,50vh);
+      font:inherit; direction:rtl;
+    }
+    option { border-radius:9px; padding:7px 10px; white-space:normal; overflow-wrap:anywhere; }
+    option:checked { background:#dce6ff; font-weight:700; }
+    option:hover, option:focus { background:#e8eef8; }
+  }
+  #team-dialog, #column-dialog { width:min(490px,94vw); }
+  #directory .row, #column-fields .row { padding:5px 0; border-bottom:1px solid var(--border); }
+  #directory .row > * { overflow-wrap:anywhere; }
+  #column-fields input[type=number] { width:90px; min-height:32px; }
+  #column-fields label { align-items:center; margin:0; }
+  #column-fields, #team-form { margin-bottom:12px; }
+  .page-title { flex-wrap:wrap; }
+  .objective-title h2, .result-summary tr th:first-child, .company-link {
+    direction:rtl; text-align:right; unicode-bidi:isolate; overflow-wrap:anywhere;
+  }
+  .objective-title { gap:3px; }
+  .objective-title h2 { font-size:15px; }
+  .company-link { color:#717c90; font-size:11px; margin:0 0 4px; }
+  .objective-heading, .objective-actions { padding-block:10px; }
+  .objective-actions button, .objective-summary, .card-markers { font-size:12px; }
+  .objective-actions button { min-height:32px; padding-block:3px; }
+  .table-scroll { overflow-x:auto; background:#edf2fa; }
+  .result-summary { table-layout:fixed; background:var(--surface); }
+  .result-summary tr > :is(th,td) {
+    font-size:12px; padding:8px 6px; white-space:normal; overflow-wrap:anywhere; text-align:center;
+  }
+  .result-summary tr > th:first-child { padding-inline-start:12px; text-align:right; }
+  .result-summary thead th { position:relative; }
+  .resize { position:absolute; inset:0 auto 0 -1px; width:10px; touch-action:none; cursor:col-resize; }
+  .resize::after { content:''; position:absolute; inset:20% 5px 20% auto; border-left:2px solid #bcc9df; }
+  .resize:hover::after { border-color:var(--indigo); }
+  @media(max-width:760px) {
+    .quarter-switcher select { max-width:85px; }
+    .page-title { gap:7px; }
+    .page-title h1 { width:100%; }
+    .page-title .rule { display:none; }
+  }
   :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   .company-chart, input[type="number"] { direction: ltr; }
 </style>
@@ -380,6 +436,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <div class="page-title">
     <h1><i><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9 M16 12a4 4 0 1 1-4-4 M12 12l9-9m-4 0v4h4"/></svg></i>اهداف و نتایج کلیدی</h1>
     <div class="rule"></div>
+    <button id="manage-teams">تنظیمات تیم‌ها</button>
+    <button id="choose-columns">تنظیم ستون‌ها</button>
+    <dialog id="team-dialog" aria-labelledby="team-heading">
+      <div class="row"><h2 id="team-heading">اطلاعات پایه تیم‌ها</h2><button class="dismiss">بستن</button></div>
+      <form id="team-form">
+        <label>نام تیم<input name="teamName" maxlength="150" required></label>
+        <label>نام مسئول تیم<input name="leader" maxlength="150"></label>
+        <button class="primary">ذخیره تیم</button>
+        <button type="button" id="clear-team">فرم جدید</button>
+      </form>
+      <div id="directory"></div>
+    </dialog>
+    <dialog id="column-dialog" aria-labelledby="column-heading">
+      <div class="row"><h2 id="column-heading">ستون‌های نتایج کلیدی</h2><button class="dismiss">بستن</button></div>
+      <p class="muted">عرض هر ستون را به پیکسل وارد کنید یا مرز سمت چپ آن را در جدول بکشید.</p>
+      <p class="muted">حجم کل، فاصلهٔ مقدار اولیه تا هدف است. حجم انجام‌شده از مقدار اولیه محاسبه می‌شود. حجم نتایج شرکتی برآوردی از پیشرفت تیم‌هاست.</p>
+      <form id="column-form">
+        <div id="column-fields"></div>
+        <button class="primary">اعمال تغییرات</button>
+        <button id="default-columns" type="button">بازگشت به پیش‌فرض</button>
+      </form>
+    </dialog>
     <div class="create-actions" role="group" aria-label="ایجاد هدف">
       <button id="new-company" type="button">هدف جدید شرکت</button>
       <button id="new-team" class="primary" type="button">هدف جدید تیم</button>
@@ -431,8 +509,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <label>هدف <input name="title" maxlength="200" required></label>
     <label class="choice"><input name="shared" type="checkbox"> هدف مشترک</label>
     <div id="team-fields" hidden>
-      <label>تیم <input name="team" list="teams" maxlength="150" disabled></label>
-      <datalist id="teams"><option value="منابع انسانی"></option><option value="مالی"></option><option value="عملیات"></option></datalist>
+      <label>تیم <select name="team" disabled></select></label>
       <fieldset>
         <legend>نتایج کلیدی مرتبط شرکت (یک یا چند مورد را انتخاب کنید)</legend>
         <div id="company-results"></div>
@@ -686,13 +763,75 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     distributeWeights(objective.results);
   }
 
-  function demoAccounts() {
-    const teams = new Map(['BS', 'HR', 'Finance', 'Operations'].map(team => [teamKey(team), team]));
+  function loadSettings(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(storageKey + key)) ?? fallback; }
+    catch { return fallback; }
+  }
+
+  function storeSettings(key, value) {
+    try { localStorage.setItem(storageKey + key, JSON.stringify(value)); }
+    catch { message.textContent = 'تنظیمات فقط در این نشست در دسترس است.'; }
+  }
+
+  for (const button of document.querySelectorAll('.dismiss')) button.onclick = () => button.closest('dialog').close();
+  const teamRecords = loadSettings('-teams', []);
+  function teamDirectory() {
+    const teams = new Map(teamLabels);
     for (const objective of objectives) {
-      if (objective.level === 'team' && !teams.has(teamKey(objective.team))) {
-        teams.set(teamKey(objective.team), objective.team);
-      }
+      if (objective.level === 'team') teams.set(teamKey(objective.team), teamLabel(objective.team));
     }
+    for (const record of teamRecords) teams.set(teamKey(record.name), record.name);
+    return teams;
+  }
+
+  const teamDialog = document.querySelector('#team-dialog');
+  const teamForm = document.querySelector('#team-form');
+  const teamName = teamForm.elements.teamName;
+  const leader = teamForm.elements.leader;
+  function showTeams() {
+    teamForm.reset();
+    teamName.readOnly = false;
+    const directory = document.querySelector('#directory');
+    directory.replaceChildren();
+    for (const [key, name] of teamDirectory()) {
+      const row = element('div', undefined, 'row');
+      const record = teamRecords.find(item => teamKey(item.name) === key);
+      const edit = element('button', 'ویرایش مسئول');
+      edit.onclick = () => {
+        teamName.value = name;
+        teamName.readOnly = true;
+        leader.value = record?.leader ?? '';
+        leader.focus();
+      };
+      row.append(element('strong', name), element('span', record?.leader || 'بدون مسئول'), edit);
+      directory.append(row);
+    }
+  }
+  document.querySelector('#manage-teams').onclick = () => {
+    showTeams();
+    teamDialog.showModal();
+  };
+  document.querySelector('#clear-team').onclick = showTeams;
+  teamForm.onsubmit = event => {
+    event.preventDefault();
+    if (activeAccount.team) return;
+    const name = teamName.value.trim();
+    const key = teamKey(name);
+    if (!name || (!teamName.readOnly && teamDirectory().has(key))) {
+      teamName.setCustomValidity(name ? 'این تیم قبلاً ثبت شده است.' : 'نام تیم را وارد کنید.');
+      teamName.reportValidity();
+      return;
+    }
+    const record = teamRecords.find(item => teamKey(item.name) === key);
+    if (record) record.leader = leader.value.trim();
+    else teamRecords.push({ name, leader: leader.value.trim() });
+    storeSettings('-teams', teamRecords);
+    showTeams();
+    render();
+  };
+
+  function demoAccounts() {
+    const teams = teamDirectory();
     return new Map([
       ['admin', { id: 'admin', label: 'مدیر فضای کار', team: null }],
       ...[...teams].map(([key, team]) => ['team:' + key, { id: 'team:' + key, label: 'سرپرست تیم ' + teamLabel(team), team }])
@@ -738,6 +877,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     document.querySelector('#active-account').textContent = activeAccount.label + ' · آزمایشی';
     document.querySelector('#new-company').hidden = Boolean(activeAccount.team);
     document.querySelector('#check-in-team-label').hidden = Boolean(activeAccount.team);
+    loadColumns();
+    document.querySelector('#manage-teams').hidden = Boolean(activeAccount.team);
     weekdayField.disabled = Boolean(activeAccount.team);
     resetFilters();
     checkInSearch.value = '';
@@ -767,7 +908,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
   const measurement = entry => typeof entry === 'number' ? entry : entry?.value;
 
-  function resultProgress(result, value = measurement(result.history.at(-1))) {
+  function currentValue(result) {
+    if (selectedMeeting && result.history.some(entry => entry.meeting)) {
+      return valueAt(result, selectedMeeting);
+    }
+    return measurement(result.history.at(-1)) ?? result.baseline;
+  }
+
+  function resultProgress(result, value = currentValue(result)) {
     const measured = value ?? result.baseline;
     return Math.max(0, Math.min(1, (measured - result.baseline) / (result.target - result.baseline)));
   }
@@ -787,17 +935,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
 
   function priorResultProgress(result, meeting) {
-    if (!meeting) return resultProgress(result, measurement(result.history.at(-2)) ?? result.baseline);
+    return resultProgress(result, priorValue(result, meeting));
+  }
+
+  function priorValue(result, meeting) {
+    if (!meeting && selectedMeeting && result.history.some(entry => entry.meeting)) {
+      return valueAt(result, selectedMeeting, false);
+    }
+    return meeting ? valueAt(result, meeting) : measurement(result.history.at(-2)) ?? result.baseline;
+  }
+
+  function valueAt(result, meeting, inclusive = true) {
     let latestDate = '';
-    let priorValue = result.baseline;
+    let value = result.baseline;
     for (const entry of result.history) {
       const date = entry.meeting ?? entry.recordedOn;
-      if (date && date <= meeting && date >= latestDate) {
+      if (date && (date < meeting || (inclusive && date === meeting)) && date >= latestDate) {
         latestDate = date;
-        priorValue = measurement(entry);
+        value = measurement(entry);
       }
     }
-    return resultProgress(result, priorValue);
+    return value;
   }
 
   function progressChange(current, prior, meeting) {
@@ -854,38 +1012,157 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return summary;
   }
 
-  function resultSummaryRow(label, current, previous) {
+  const columns = [
+    ['title', 'نتیجه کلیدی', 230], ['responsible', 'مسئول', 104], ['weight', 'وزن', 62],
+    ['last', '٪ قبلی', 68], ['change', '٪ این دوره', 78], ['overall', '٪ تجمعی', 72],
+    ['previousAmount', 'حجم قبلی', 110], ['periodAmount', 'حجم این دوره', 115],
+    ['done', 'حجم تجمعی', 110], ['total', 'حجم کل', 104]
+  ];
+  const defaultColumns = columns.slice(0, 6).map(([id]) => id);
+  const columnDialog = document.querySelector('#column-dialog');
+  const preferencesKey = () => '-columns-' + activeAccount.id;
+  let preferences;
+  function loadColumns() {
+    preferences = loadSettings(preferencesKey(), { visible: defaultColumns, widths: {} });
+  }
+  function showColumns() {
+    const fields = document.querySelector('#column-fields');
+    fields.replaceChildren();
+    for (const [id, label, width] of columns) {
+      const row = element('div', undefined, 'row');
+      const choice = element('label', undefined, 'choice');
+      const checkbox = element('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = preferences.visible.includes(id);
+      checkbox.disabled = id === 'title';
+      checkbox.value = id;
+      const size = element('input');
+      size.type = 'number';
+      size.min = 54;
+      size.max = id === 'title' ? 1400 : 640;
+      if (id === 'title') size.placeholder = 'خودکار';
+      size.required = id !== 'title';
+      size.name = id;
+      size.value = preferences.widths[id] ?? (id === 'title' ? '' : width);
+      size.setAttribute('aria-label', 'عرض ' + label);
+      choice.append(checkbox, label);
+      row.append(choice, size);
+      fields.append(row);
+    }
+  }
+  document.querySelector('#choose-columns').onclick = () => {
+    showColumns();
+    columnDialog.showModal();
+  };
+  document.querySelector('#default-columns').onclick = () => {
+    const fields = document.querySelector('#column-fields');
+    for (const [id,,width] of columns) {
+      fields.querySelector('[value="' + id + '"]').checked = defaultColumns.includes(id);
+      fields.querySelector('[name="' + id + '"]').value = id === 'title' ? '' : width;
+    }
+  };
+  document.querySelector('#column-form').onsubmit = event => {
+    event.preventDefault();
+    preferences.visible = [...columnDialog.querySelectorAll(':checked')].map(input => input.value);
+    preferences.widths = Object.fromEntries([...columnDialog.querySelectorAll('input[type=number]')]
+      .filter(input => input.value).map(input => [input.name, input.valueAsNumber]));
+    storeSettings(preferencesKey(), preferences);
+    columnDialog.close();
+    renderCards();
+  };
+
+  function setWidth(id, width) {
+    preferences.widths[id] = Math.max(54, Math.min(id === 'title' ? 1400 : 640, Math.round(width)));
+    for (const col of document.querySelectorAll('col[data-key="' + id + '"]')) {
+      col.style.width = preferences.widths[id] + 'px';
+      const table = col.closest('table');
+      if (id === 'title') table.style.minWidth = '';
+      table.style.width = [...table.querySelectorAll('col')].reduce((sum, item) => sum + (parseInt(item.style.width) || columns[0][2]), 0) + 'px';
+    }
+  }
+
+  function resizeHandle(id, label) {
+    const handle = element('span', undefined, 'resize');
+    handle.title = 'برای تغییر عرض ستون «' + label + '» بکشید';
+    handle.onpointerdown = event => {
+      event.preventDefault();
+      const start = event.clientX;
+      const width = handle.parentElement.getBoundingClientRect().width;
+      handle.setPointerCapture(event.pointerId);
+      handle.onpointermove = move => setWidth(id, width + start - move.clientX);
+      handle.onlostpointercapture = () => {
+        handle.onpointermove = null;
+        storeSettings(preferencesKey(), preferences);
+      };
+    };
+    return handle;
+  }
+
+  function resultSummaryRow(label, current, previous, visible, result, company, comparisonMeeting) {
     const row = element('tr');
-    const title = element('th', label);
-    title.scope = 'row';
     const values = progressValues(current, previous);
-    row.append(title, progressText('td', values.last), changeCell('td', values), progressText('td', values.overall));
+    const cells = { title: label, responsible: result?.responsible || '—', weight: result ? percentWeight(result.weight) : '—' };
+    if (result) {
+      const total = Math.abs(result.target - result.baseline);
+      const direction = Math.sign(result.target - result.baseline);
+      const amount = value => direction * (value - result.baseline);
+      const done = company ? current * total : amount(currentValue(result));
+      const prior = company ? previous * total : amount(priorValue(result, comparisonMeeting));
+      const format = value => fa(Number(value.toFixed(8))) + ' ' + result.unit;
+      cells.previousAmount = format(prior);
+      cells.periodAmount = format(done - prior);
+      cells.done = format(done);
+      cells.total = format(total);
+    }
+    for (const [id] of visible) {
+      if (id === 'change') row.append(changeCell('td', values));
+      else if (id === 'last' || id === 'overall') row.append(progressText('td', values[id]));
+      else {
+        const cell = element(id === 'title' ? 'th' : 'td', cells[id] ?? '—');
+        if (id === 'title') cell.scope = 'row';
+        row.append(cell);
+      }
+    }
     return row;
   }
 
-  function cardResultSummary(objective, current, previous, showTotal = false) {
+  function cardResultSummary(objective, current, previous, comparisonMeeting, showTotal = false) {
+    const wrapper = element('div', undefined, 'table-scroll');
     const table = element('table', undefined, 'result-summary');
     table.setAttribute('aria-label', objective.title + '؛ پیشرفت نتایج کلیدی');
+    const visible = columns.filter(([id]) => preferences.visible.includes(id));
+    const group = element('colgroup');
     const headings = element('thead');
     const headingRow = element('tr');
-    for (const label of ['نتیجه کلیدی', showTotal ? 'دوره قبل' : 'قبلی', 'این دوره', 'مجموع']) {
+    let totalWidth = 0;
+    for (const [id, label, width] of visible) {
+      const col = element('col');
+      col.dataset.key = id;
+      const size = preferences.widths[id] ?? width;
+      if (id !== 'title' || preferences.widths.title) col.style.width = size + 'px';
+      totalWidth += size;
+      group.append(col);
       const heading = element('th', label);
       heading.scope = 'col';
+      heading.append(resizeHandle(id, label));
       headingRow.append(heading);
     }
+    if (!preferences.widths.title) table.style.minWidth = '100%';
+    table.style.width = totalWidth + 'px';
     headings.append(headingRow);
     const body = element('tbody');
     for (const result of objective.results) {
-      body.append(resultSummaryRow(result.title, current(result), previous(result)));
+      body.append(resultSummaryRow(result.title, current(result), previous(result), visible, result, objective.level === 'company', comparisonMeeting));
     }
-    table.append(headings, body);
+    table.append(group, headings, body);
     if (showTotal) {
       const footer = element('tfoot');
       footer.append(resultSummaryRow('پیشرفت کل هدف', weightedProgress(objective.results, current),
-        weightedProgress(objective.results, previous)));
+        weightedProgress(objective.results, previous), visible));
       table.append(footer);
     }
-    return table;
+    wrapper.append(table);
+    return wrapper;
   }
 
   function cardMarker(text, label, style) {
@@ -898,11 +1175,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
   function cardMarkers(objective) {
     const markers = element('div', undefined, 'card-markers');
-    if (objective.published) markers.append(cardMarker('✓', 'منتشرشده', 'published'), pinButton(objective));
-    if (objective.level === 'company') markers.append(cardMarker('سطح شرکت', 'سطح شرکت'));
+    if (objective.published) markers.append(cardMarker(undefined, 'منتشرشده', 'published'), pinButton(objective));
+    if (objective.level === 'company') markers.append(cardMarker('سطح شرکتی', 'سطح شرکتی', 'company-level'));
     if (objective.level === 'team') {
-      const level = 'تیم | ' + teamLabel(objective.team);
-      markers.append(cardMarker(level, level));
+      const level = 'سطح تیم | ' + teamLabel(objective.team);
+      markers.append(cardMarker(level, level, 'team-level'));
     }
     return markers;
   }
@@ -977,7 +1254,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function meetingButton(date) {
     const item = element('li');
     const label = new Date(date + 'T12:00:00').toLocaleDateString('fa-IR-u-ca-persian',
-      { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+      { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
     const button = element('button', label);
     button.type = 'button';
     button.dataset.meeting = date;
@@ -1001,12 +1278,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const anchor = quarterAnchor();
     const start = now > anchor ? now : anchor;
     const scheduled = weeklyDates(start, Number(weekdayField.value), 16).filter(isInQuarter).map(dateKey);
-    const dates = scheduled.slice(0, meetingsToShow);
+    const upcoming = scheduled.slice(0, meetingsToShow);
     document.querySelector('#more-meetings').hidden = scheduled.length <= meetingsToShow;
     const historyDates = quarterObjectives().filter(canManage).flatMap(objective => objective.results
       .flatMap(result => result.history.map(entry => entry.meeting).filter(Boolean)));
-    const past = [...new Set(historyDates)].filter(date => date < todayKey).sort();
-    const upcoming = [...new Set([...dates, ...historyDates.filter(date => date >= todayKey)])].sort();
+    const past = [...new Set(historyDates)].filter(date => date < todayKey &&
+      new Date(date + 'T12:00:00').getDay() === Number(weekdayField.value)).sort();
     if (reset || ![...past, ...upcoming].includes(selectedMeeting)) selectedMeeting = upcoming[0] ?? past.at(-1);
     upcomingMeetings.replaceChildren(...upcoming.map(meetingButton));
     if (!upcoming.length) upcomingMeetings.append(element('li', 'در این فصل جلسه دیگری در پیش نیست.', 'muted'));
@@ -1061,14 +1338,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const meeting = selectedMeeting;
     activeMeetingHeading.textContent = meeting ? 'گزارش‌های ' + new Date(meeting + 'T12:00:00')
       .toLocaleDateString('fa-IR-u-ca-persian', { weekday: 'long', month: 'short', day: 'numeric' }) : '';
-    if (!meeting) return;
     const available = quarterObjectives().filter(objective => objective.level === 'team' && objective.published && canManage(objective));
     populateResponsibleFilter(checkInResponsible, available);
     const selectedTeam = checkInTeam.value;
-    const teams = new Map(available.map(objective => [teamKey(objective.team), objective.team]));
+    const teams = !activeAccount.team ? teamDirectory() : new Map(available.map(objective => [teamKey(objective.team), objective.team]));
     checkInTeam.replaceChildren(new Option('همه تیم‌ها', ''));
     for (const [key, name] of teams) checkInTeam.add(new Option(teamLabel(name), key));
     if (teams.has(selectedTeam)) checkInTeam.value = selectedTeam;
+    if (!meeting) return;
     if (!available.length) {
       checkInResults.append(element('p', 'برای ثبت گزارش در این بخش، ابتدا اهداف تیم را منتشر کنید.', 'muted'));
       return;
@@ -1090,7 +1367,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         input.step = 'any';
         const existing = result.history.find(entry => entry.meeting === meeting);
         input.value = existing?.value ?? '';
-        input.placeholder = 'آخرین مقدار: ' + fa(measurement(result.history.at(-1)) ?? result.baseline);
+        input.placeholder = 'آخرین مقدار: ' + fa(currentValue(result));
         label.append(input);
         update.append(label);
         return { result, input };
@@ -1125,6 +1402,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     meetingsToShow = 12;
     updateMeetingDates({ reset: true });
+    render();
   });
   document.querySelector('#more-meetings').addEventListener('click', () => {
     meetingsToShow += 12;
@@ -1133,7 +1411,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
   function renderResult(result, canCheckIn, isCompany, comparisonMeeting) {
     const item = element('div', undefined, 'result');
-    const current = measurement(result.history.at(-1)) ?? result.baseline;
+    const current = currentValue(result);
     const progress = isCompany ? companyResultProgress(result) : resultProgress(result);
     const prior = isCompany ? companyResultProgress(result, entry => priorResultProgress(entry, comparisonMeeting))
       : priorResultProgress(result, comparisonMeeting);
@@ -1215,7 +1493,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const prior = result => priorResultProgress(result, comparisonMeeting);
     const currentForResult = isCompany ? companyResultProgress : resultProgress;
     const priorForResult = isCompany ? result => companyResultProgress(result, prior) : prior;
-    detailsContent.append(cardResultSummary(objective, currentForResult, priorForResult, true));
+    detailsContent.append(cardResultSummary(objective, currentForResult, priorForResult, comparisonMeeting, true));
     if (objective.level === 'team') {
       detailsContent.append(element('h3', 'نتایج کلیدی مرتبط شرکت'));
       const linked = publishedCompanyResults().filter(({ result }) => objective.companyResultIds.includes(result.id));
@@ -1250,13 +1528,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     renderWeeklyCheckIns();
     renderCompanyHeader();
     if (objectiveDetails.open && detailedObjective) renderObjectiveDetails(detailedObjective);
+    renderCards();
+  }
+
+  function renderCards() {
     const comparisonMeeting = previousMeetingDate();
     const priorProgress = result => priorResultProgress(result, comparisonMeeting);
     list.replaceChildren();
     const selectedTeam = teamFilter.value;
     const available = quarterObjectives().filter(canView);
     populateResponsibleFilter(responsibleFilter, available);
-    const teams = new Map(available.filter(objective => objective.level === 'team')
+    const teams = !activeAccount.team ? teamDirectory() : new Map(available.filter(objective => objective.level === 'team')
       .map(objective => [teamKey(objective.team), objective.team]));
     teamFilter.replaceChildren(new Option('همه تیم‌ها', ''));
     for (const [key, name] of teams) teamFilter.add(new Option(teamLabel(name), key));
@@ -1289,9 +1571,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if (caption) content.append(element('p', caption, 'objective-caption muted'));
       const title = element('div', undefined, 'objective-title');
       title.append(element('h2', objective.title), cardProgressSummary(progress, prior));
+      if (!isCompany) {
+        const linked = publishedCompanyResults().filter(({ result }) =>
+          objective.companyResultIds?.includes(result.id));
+        const link = element('p', 'نتیجهٔ کلیدی مرتبط شرکت: ', 'company-link');
+        if (!linked.length) link.append('متصل نشده');
+        linked.forEach(({ result }, index) => {
+          if (index) link.append('، ');
+          link.append(element('bdi', result.title));
+        });
+        title.querySelector('h2').after(link);
+      }
       content.append(title);
       heading.append(cardMarkers(objective), content);
-      card.append(heading, cardResultSummary(objective, currentForResult, priorForResult));
+      card.append(heading, cardResultSummary(objective, currentForResult, priorForResult, comparisonMeeting));
       const editable = canManage(objective);
       const actions = element('div', undefined, 'objective-actions');
       const details = element('button', 'جزئیات بیشتر');
@@ -1555,7 +1848,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function updateLevel() {
     const isTeam = form.elements.level.value === 'team';
     teamFields.hidden = !isTeam;
-    form.elements.team.disabled = !isTeam;
+    form.elements.team.disabled = !isTeam || Boolean(activeAccount.team || editingObjective?.published);
     form.elements.team.required = isTeam;
     companyResults.replaceChildren();
     if (!isTeam) return;
@@ -1579,6 +1872,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function openObjective(level, objective = null) {
     editingObjective = objective;
     form.reset();
+    form.elements.team.replaceChildren(new Option('انتخاب تیم', ''));
+    for (const name of teamDirectory().values()) form.elements.team.add(new Option(name, name));
     fields.replaceChildren();
     form.elements.level.value = level;
     form.elements.level.disabled = Boolean(objective || activeAccount.team);
@@ -1588,10 +1883,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       form.elements.title.value = objective.title;
       form.elements.shared.checked = Boolean(objective.shared);
       form.elements.team.value = teamLabel(objective.team);
-      form.elements.team.readOnly = Boolean(objective.published || activeAccount.team);
       for (const result of objective.results) addResult(result);
     } else {
-      form.elements.team.readOnly = Boolean(activeAccount.team);
       form.elements.team.value = teamLabel(activeAccount.team);
       addResult();
     }
@@ -1615,7 +1908,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     editorMessage.classList.remove('weight-exceeded');
     const title = form.elements.title.value.trim();
     const level = form.elements.level.value;
-    const team = form.elements.team.value.trim();
+    const team = level === 'team' ? form.elements.team.value.trim() : '';
     if (!canManageLevel(level, team) || (editingObjective && !canManage(editingObjective))) return;
     const companyResultIds = [...companyResults.querySelectorAll('input:checked')].map(input => Number(input.value));
     if (level === 'team' && (!team || !companyResultIds.length)) {
