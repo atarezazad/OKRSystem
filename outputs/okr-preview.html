@@ -212,7 +212,6 @@
   .card-markers { gap:8px; }
   .objective-summary { font-size:13px; gap:12px; }
   .ring {
-    position:absolute; inset-inline-end:20px; top:50%; transform:translateY(-50%);
     width:62px; height:62px; border-radius:50%; display:grid; place-items:center;
     background:radial-gradient(closest-side,var(--surface) 79%,transparent 81%),conic-gradient(var(--indigo) var(--value),#dee5f0 0);
   }
@@ -253,7 +252,7 @@
     .result-summary tr > :is(th,td) { padding:9px 5px; font-size:12px; }
     .objective-heading { padding:12px; }
     .objective-title h2 { font-size:16px; }
-    .ring { display:none; }
+
     .objective-actions { padding:10px; }
     .objective-summary { gap:6px; font-size:12px; }
   }
@@ -306,6 +305,25 @@
     .page-title { gap:7px; }
     .page-title h1 { width:100%; }
     .page-title .rule { display:none; }
+  }
+  .objective-heading { grid-template-columns:minmax(0,1fr) auto; padding-inline-end:20px; }
+  .objective-heading .card-markers { grid-column:1; }
+  .card-tools { grid-column:2; grid-row:1 / span 2; display:flex; align-items:center; gap:7px; }
+  .ring-frame { padding:8px 12px; border:1px solid #d5deeb; border-radius:14px; background:#edf2fa77; }
+  .ring { width:48px; height:48px; font-size:12px; }
+  .card-tool-buttons { display:grid; grid-template-columns:repeat(2,32px); gap:4px; }
+  .card-tool-buttons button { padding:0; min-height:32px; font-size:16px; }
+  .card-tool-buttons .reminder-due { background:#fff0c9; border-color:#d29934; }
+  .card-title-line { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+  .card-timer { background:#dce6ff; border-radius:8px; padding:2px 8px; font-size:12px; }
+  .card-notes { padding-inline-start:18px; }
+  .card-notes li { padding:8px 0; border-bottom:1px solid var(--border); }
+  .card-notes p { white-space:pre-wrap; }
+  #card-tool-body textarea { font:inherit; width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; }
+  @media(max-width:600px) {
+    .objective-heading { grid-template-columns:1fr; }
+    .card-tools { grid-column:1; grid-row:auto; justify-self:end; }
+    .card-tool-buttons { grid-template-columns:repeat(4,32px); }
   }
   :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   .company-chart, input[type="number"] { direction: ltr; }
@@ -438,6 +456,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="rule"></div>
     <button id="manage-teams">تنظیمات تیم‌ها</button>
     <button id="choose-columns">تنظیم ستون‌ها</button>
+    <dialog id="card-tool-dialog" aria-labelledby="card-tool-title">
+      <div class="row"><h2 id="card-tool-title"></h2><button class="dismiss">بستن</button></div>
+      <div id="card-tool-body"></div>
+    </dialog>
     <dialog id="team-dialog" aria-labelledby="team-heading">
       <div class="row"><h2 id="team-heading">اطلاعات پایه تیم‌ها</h2><button class="dismiss">بستن</button></div>
       <form id="team-form">
@@ -743,7 +765,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const teamLabels = new Map([['bs', 'بی‌اس'], ['hr', 'منابع انسانی'], ['finance', 'مالی'], ['operations', 'عملیات']]);
   const teamIds = new Map([...teamLabels].map(([id, label]) => [label, id]));
   const teamKey = name => teamIds.get(name.trim()) ?? name.trim().toLowerCase();
-  const teamLabel = name => name ? teamLabels.get(teamKey(name)) ?? name : '';
+  const teamLabel = name => {
+    if (!name) return '';
+    const key = teamKey(name);
+    return teamRecords.find(record => record.id === key)?.name ?? teamLabels.get(key) ?? name;
+  };
 
   function distributeWeights(entries) {
     if (!entries.length || entries.every(entry => entry.weight !== undefined)) return;
@@ -774,13 +800,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
 
   for (const button of document.querySelectorAll('.dismiss')) button.onclick = () => button.closest('dialog').close();
-  const teamRecords = loadSettings('-teams', []);
+  const teamRecords = loadSettings('-teams', []).map(record => ({ ...record, id: record.id ?? teamKey(record.name) }));
+  let editingTeamId;
   function teamDirectory() {
     const teams = new Map(teamLabels);
     for (const objective of objectives) {
       if (objective.level === 'team') teams.set(teamKey(objective.team), teamLabel(objective.team));
     }
-    for (const record of teamRecords) teams.set(teamKey(record.name), record.name);
+    for (const record of teamRecords) teams.set(record.id, record.name);
     return teams;
   }
 
@@ -790,18 +817,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const leader = teamForm.elements.leader;
   function showTeams() {
     teamForm.reset();
-    teamName.readOnly = false;
+    editingTeamId = undefined;
     const directory = document.querySelector('#directory');
     directory.replaceChildren();
     for (const [key, name] of teamDirectory()) {
       const row = element('div', undefined, 'row');
-      const record = teamRecords.find(item => teamKey(item.name) === key);
-      const edit = element('button', 'ویرایش مسئول');
+      const record = teamRecords.find(item => item.id === key);
+      const edit = element('button', 'ویرایش تیم');
       edit.onclick = () => {
         teamName.value = name;
-        teamName.readOnly = true;
+        editingTeamId = key;
         leader.value = record?.leader ?? '';
-        leader.focus();
+        teamName.focus();
       };
       row.append(element('strong', name), element('span', record?.leader || 'بدون مسئول'), edit);
       directory.append(row);
@@ -816,15 +843,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     event.preventDefault();
     if (activeAccount.team) return;
     const name = teamName.value.trim();
-    const key = teamKey(name);
-    if (!name || (!teamName.readOnly && teamDirectory().has(key))) {
+    const key = editingTeamId ?? teamKey(name);
+    const duplicate = [...teamDirectory()].some(([id, title]) =>
+      id !== editingTeamId && (id === teamKey(name) || teamKey(title) === teamKey(name)));
+    if (!name || duplicate) {
       teamName.setCustomValidity(name ? 'این تیم قبلاً ثبت شده است.' : 'نام تیم را وارد کنید.');
       teamName.reportValidity();
       return;
     }
-    const record = teamRecords.find(item => teamKey(item.name) === key);
-    if (record) record.leader = leader.value.trim();
-    else teamRecords.push({ name, leader: leader.value.trim() });
+    const record = teamRecords.find(item => item.id === key);
+    const changes = { id: key, name, leader: leader.value.trim() };
+    if (record) Object.assign(record, changes);
+    else teamRecords.push(changes);
     storeSettings('-teams', teamRecords);
     showTeams();
     render();
@@ -834,7 +864,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const teams = teamDirectory();
     return new Map([
       ['admin', { id: 'admin', label: 'مدیر فضای کار', team: null }],
-      ...[...teams].map(([key, team]) => ['team:' + key, { id: 'team:' + key, label: 'سرپرست تیم ' + teamLabel(team), team }])
+      ...[...teams].map(([key, team]) => ['team:' + key, { id: 'team:' + key, label: 'سرپرست تیم ' + team, team: key }])
     ]);
   }
 
@@ -1005,11 +1035,131 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     summary.append(progressText('span', values.last, 'قبلی '),
       changeCell('span', values, 'این دوره '),
       progressText('span', values.overall, 'مجموع ', 'overall'));
-    const ring = element('strong', percentLabel(values.overall), 'ring');
-    ring.style.setProperty('--value', Math.max(0, Math.min(100, values.overall)) + '%');
-    ring.setAttribute('aria-hidden', 'true');
-    summary.append(ring);
     return summary;
+  }
+
+  const cardNotes = loadSettings('-card-notes', []);
+  const cardTimers = new Map();
+  const cardDialog = document.querySelector('#card-tool-dialog');
+  const cardToolBody = document.querySelector('#card-tool-body');
+  const cardToolTitle = document.querySelector('#card-tool-title');
+
+  function showCardTool(title, objective) {
+    cardToolTitle.textContent = title;
+    cardToolBody.replaceChildren(element('p', objective.title, 'muted'));
+    cardDialog.showModal();
+  }
+
+  function showCardNotes(objective, reminder) {
+    showCardTool(reminder ? 'یادآوری جلسه بعد' : 'توضیحات هدف', objective);
+    const notes = () => cardNotes.filter(note => note.objectiveId === objective.id && note.reminder === reminder);
+    const list = element('ul', undefined, 'card-notes');
+    const renderNotes = () => {
+      list.replaceChildren();
+      for (const note of notes()) {
+        const heading = note.author + (note.date ? ' · جلسه ' + shortDate(new Date(note.date + 'T12:00:00')) : '');
+        const item = element('li');
+        item.append(element('strong', heading), element('p', note.text));
+        if (note.authorId === activeAccount.id) {
+          const remove = element('button', 'حذف');
+          remove.onclick = () => {
+            cardNotes.splice(cardNotes.indexOf(note), 1);
+            storeSettings('-card-notes', cardNotes);
+            renderNotes();
+            renderCards();
+          };
+          item.append(remove);
+        }
+        list.append(item);
+      }
+      if (!list.children.length) list.append(element('li', 'هنوز موردی ثبت نشده است.'));
+    };
+    const noteForm = element('form');
+    const label = element('label', reminder ? 'نکته برای جلسه بعد' : 'توضیحات');
+    const input = element('textarea');
+    input.rows = 3;
+    input.maxLength = 1000;
+    input.required = true;
+    label.append(input);
+    const saveButton = element('button', 'ثبت', 'primary');
+    noteForm.append(label, saveButton);
+    if (reminder) {
+      const today = tehranToday();
+      const anchor = [selectedMeeting ?? '', dateKey(today)].sort().at(-1);
+      const tomorrow = new Date(anchor + 'T12:00:00');
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const [next] = weeklyDates(tomorrow, Number(weekdayField.value), 1);
+      noteForm.dataset.date = dateKey(next);
+      noteForm.prepend(element('p', 'زمان یادآوری: ' + shortDate(next), 'muted'));
+    }
+    noteForm.onsubmit = event => {
+      event.preventDefault();
+      const value = input.value.trim();
+      if (!value) return;
+      cardNotes.push({
+        objectiveId: objective.id, reminder, text: value, date: noteForm.dataset.date,
+        authorId: activeAccount.id, author: activeAccount.label
+      });
+      storeSettings('-card-notes', cardNotes);
+      noteForm.reset();
+      renderNotes();
+      renderCards();
+    };
+    cardToolBody.append(list, noteForm);
+    renderNotes();
+  }
+
+  function updateCardTimers() {
+    for (const timer of list.querySelectorAll('[data-timer-key]')) {
+      const remaining = Math.max(0, Math.ceil((cardTimers.get(timer.dataset.timerKey) - Date.now()) / 1000));
+      timer.textContent = remaining
+        ? fa(Math.floor(remaining / 60)) + ':' + fa(remaining % 60).padStart(2, '۰')
+        : 'زمان تمام شد';
+    }
+  }
+  setInterval(updateCardTimers, 250);
+
+  function cardTools(objective, progress, timer, timerKey) {
+    const tools = element('div', undefined, 'card-tools');
+    const frame = element('div', undefined, 'ring-frame');
+    const ring = element('strong', percentLabel(Math.round(progress * 100)), 'ring');
+    ring.style.setProperty('--value', (progress * 100) + '%');
+    frame.append(ring);
+
+    const [start, end] = Object.values(quarterBounds());
+    const date = selectedMeeting ? new Date(selectedMeeting + 'T12:00:00') : tehranToday();
+    const expected = Math.min(1, Math.max(0, (date - start) / (end - start)));
+    const onTrack = progress >= expected;
+    const status = onTrack ? 'در مسیر مناسب' : 'عقب از برنامه';
+    const due = cardNotes.some(note => note.objectiveId === objective.id && note.reminder &&
+      note.date <= (selectedMeeting ?? dateKey(tehranToday())));
+    const actions = [
+      ['▤', 'توضیحات هدف', () => showCardNotes(objective, false)],
+      [onTrack ? '☺' : '☹', status, () => {
+        showCardTool(status, objective);
+        cardToolBody.append(element('p', 'پیشرفت فعلی ' + percentLabel(Math.round(progress * 100)) +
+          ' · پیشرفت مورد انتظار بر اساس زمان سپری‌شدهٔ فصل ' + percentLabel(Math.round(expected * 100))));
+      }],
+      ['🔔', due ? 'یادآوری جلسه · موعد رسیده' : 'یادآوری جلسه بعد', () => showCardNotes(objective, true)],
+      ['⏱', 'شروع شمارش معکوس سه دقیقه', () => {
+        cardTimers.set(timerKey, Date.now() + 180000);
+        timer.dataset.timerKey = timerKey;
+        timer.hidden = false;
+        updateCardTimers();
+      }]
+    ];
+    const buttons = element('div', undefined, 'card-tool-buttons');
+    for (const [icon, label, action] of actions) {
+      const button = element('button', icon);
+      button.type = 'button';
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.onclick = action;
+      if (due && icon === '🔔') button.classList.add('reminder-due');
+      buttons.append(button);
+    }
+    tools.append(frame, buttons);
+    return tools;
   }
 
   const columns = [
@@ -1343,7 +1493,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const selectedTeam = checkInTeam.value;
     const teams = !activeAccount.team ? teamDirectory() : new Map(available.map(objective => [teamKey(objective.team), objective.team]));
     checkInTeam.replaceChildren(new Option('همه تیم‌ها', ''));
-    for (const [key, name] of teams) checkInTeam.add(new Option(teamLabel(name), key));
+    for (const [key, name] of teams) checkInTeam.add(new Option(activeAccount.team ? teamLabel(name) : name, key));
     if (teams.has(selectedTeam)) checkInTeam.value = selectedTeam;
     if (!meeting) return;
     if (!available.length) {
@@ -1541,7 +1691,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const teams = !activeAccount.team ? teamDirectory() : new Map(available.filter(objective => objective.level === 'team')
       .map(objective => [teamKey(objective.team), objective.team]));
     teamFilter.replaceChildren(new Option('همه تیم‌ها', ''));
-    for (const [key, name] of teams) teamFilter.add(new Option(teamLabel(name), key));
+    for (const [key, name] of teams) teamFilter.add(new Option(activeAccount.team ? teamLabel(name) : name, key));
     if (teams.has(selectedTeam)) teamFilter.value = selectedTeam;
     const query = search.value.trim().toLowerCase();
     const visible = available.filter(objective => {
@@ -1570,7 +1720,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         objective.published ? '' : 'پیش‌نویس', objective.shared ? 'مشترک' : ''].filter(Boolean).join(' · ');
       if (caption) content.append(element('p', caption, 'objective-caption muted'));
       const title = element('div', undefined, 'objective-title');
-      title.append(element('h2', objective.title), cardProgressSummary(progress, prior));
+      const timerKey = activeAccount.id + ':' + objective.id;
+      const timer = element('span', undefined, 'card-timer');
+      timer.dir = 'ltr';
+      timer.hidden = !cardTimers.has(timerKey);
+      if (!timer.hidden) timer.dataset.timerKey = timerKey;
+      const headingLine = element('div', undefined, 'card-title-line');
+      headingLine.append(element('h2', objective.title), timer);
+      title.append(headingLine, cardProgressSummary(progress, prior));
       if (!isCompany) {
         const linked = publishedCompanyResults().filter(({ result }) =>
           objective.companyResultIds?.includes(result.id));
@@ -1580,10 +1737,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           if (index) link.append('، ');
           link.append(element('bdi', result.title));
         });
-        title.querySelector('h2').after(link);
+        headingLine.after(link);
       }
       content.append(title);
-      heading.append(cardMarkers(objective), content);
+      heading.append(cardMarkers(objective), content, cardTools(objective, progress, timer, timerKey));
       card.append(heading, cardResultSummary(objective, currentForResult, priorForResult, comparisonMeeting));
       const editable = canManage(objective);
       const actions = element('div', undefined, 'objective-actions');
@@ -1603,6 +1760,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       card.append(actions);
       list.append(card);
     }
+    updateCardTimers();
   }
 
   function isPinned(objective) {
@@ -1873,7 +2031,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     editingObjective = objective;
     form.reset();
     form.elements.team.replaceChildren(new Option('انتخاب تیم', ''));
-    for (const name of teamDirectory().values()) form.elements.team.add(new Option(name, name));
+    for (const [id, name] of teamDirectory()) form.elements.team.add(new Option(name, id));
     fields.replaceChildren();
     form.elements.level.value = level;
     form.elements.level.disabled = Boolean(objective || activeAccount.team);
@@ -1882,10 +2040,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (objective) {
       form.elements.title.value = objective.title;
       form.elements.shared.checked = Boolean(objective.shared);
-      form.elements.team.value = teamLabel(objective.team);
+      form.elements.team.value = objective.team ? teamKey(objective.team) : '';
       for (const result of objective.results) addResult(result);
     } else {
-      form.elements.team.value = teamLabel(activeAccount.team);
+      form.elements.team.value = activeAccount.team ?? '';
       addResult();
     }
     updateLevel();
