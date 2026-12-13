@@ -1,0 +1,1407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Persol OKR System</title>
+<style>
+  :root {
+    color-scheme: light;
+    font: 14px/1.45 system-ui, sans-serif;
+    color: #2e327d;
+    background: #d3def2;
+    --page-margin: clamp(14px, 2.2vw, 36px);
+    --surface: #ffffff;
+    --border: #d3def2;
+    --indigo: #2e327d;
+    --blue: #309bf4;
+    --violet: #6453f3;
+    --cream: #fff2cc;
+    --control-radius: 7px;
+    --published-blue: #d3e6fb;
+    --progress-positive: #217342;
+    --progress-nonpositive: #a21b26;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  main { padding: clamp(12px, 2vh, 24px) var(--page-margin); }
+  header, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header { padding: 6px 8px; border: 1px solid var(--surface); background: var(--surface); border-radius: 12px; }
+  .workspace-nav { display: flex; flex-wrap: wrap; gap: 4px; }
+  .workspace-nav a { color: var(--indigo); text-decoration: none; padding: 5px 9px; border-radius: 7px; font-weight: 650; }
+  .workspace-nav a:hover { background: var(--border); }
+  .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(14px, 2vw, 24px); margin: 8px 0 12px; background: var(--indigo); color: var(--surface); border-radius: 14px; }
+  .create-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  h1 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-size: clamp(28px, 3.2vw, 42px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; margin: 3px 0; }
+  h2, h3 { margin: 0 0 6px; line-height: 1.25; overflow-wrap: anywhere; }
+  h2 { font-size: 1.2rem; }
+  h3 { font-size: 1.04rem; }
+  p { margin: 4px 0; overflow-wrap: anywhere; }
+  .context { color: var(--border); font-size: .87rem; }
+  .quarter-switcher { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 7px 0 3px; }
+  .quarter-switcher button { background: transparent; color: var(--surface); border-color: var(--border); }
+  .quarter-switcher button[aria-pressed="true"] { background: var(--cream); color: var(--indigo); border-color: var(--cream); font-weight: 750; }
+  .quarter-switcher select { width: auto; color: var(--indigo); background: var(--surface); }
+  .company-progress-button { display: flex; align-items: center; gap: 8px; background: var(--cream); color: var(--indigo); padding: 7px 10px; }
+  .company-progress-button strong { font-size: 1.15rem; }
+  .company-progress-list { list-style: none; padding: 0; margin: 12px 0 0; }
+  .company-progress-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+  dialog { width: min(740px, calc(100% - 2 * var(--page-margin))); max-height: 90dvh; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--indigo); box-shadow: 0 18px 60px #2e327d55; }
+  dialog::backdrop { background: #2e327d55; backdrop-filter: blur(5px); }
+  dialog > form { border: 0; margin: 4px 0 0; padding: 4px; }
+  .dialog-heading { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .dialog-heading h2 { margin: 0; }
+  #editor-message:not(:empty) { background: var(--cream); border-radius: 7px; padding: 7px 10px; }
+  .company-chart { width: 100%; max-height: 230px; display: block; margin-top: 10px; }
+  .chart-legend { display: flex; gap: 6px 16px; flex-wrap: wrap; }
+  .actual-key { font-weight: 750; }
+  .plan-key { text-decoration: underline dashed; text-underline-offset: 4px; }
+  .workspace { display: grid; gap: 12px; align-items: start; }
+  .okr-panel, .check-in-panel { min-width: 0; }
+  .sign-in { width: min(440px, calc(100% - 2 * var(--page-margin))); margin: clamp(32px, 12vh, 110px) auto; padding: 22px; }
+  .sign-in h1 { margin-bottom: 12px; }
+  .sign-in p { margin-bottom: 12px; }
+  .account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .card, form { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin: 0 0 10px; }
+  #objectives { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 10px; align-items: start; }
+  #objectives .card { margin: 0; }
+  .objective-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+  .objective-title h2 { margin: 0; }
+  .objective-summary { display: inline-flex; flex-wrap: wrap; gap: 3px 8px; color: var(--indigo); font-size: .82rem; }
+  .objective-summary span { white-space: nowrap; }
+  .objective-summary .overall { background: var(--border); border-radius: 4px; padding: 0 4px; }
+  .objective-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .objective-actions button:not(.primary) { border-color: var(--border); }
+  .objective-heading { display: grid; gap: 5px; }
+  .objective-caption { margin: 0 0 5px; font-size: .82rem; }
+  .card-markers { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+  .pin-button { display: grid; place-items: center; width: 22px; height: 22px; padding: 3px; border-color: #d9e0ea; border-radius: var(--control-radius); color: #58647c; background: var(--surface); }
+  .pin-button svg { fill: currentColor; }
+  .pin-button[aria-pressed="true"] { background: var(--cream); border-color: var(--indigo); color: var(--indigo); }
+  .result { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
+  details > form { margin: 6px 0 0; }
+  .alignment { margin: 4px 0; padding-inline-start: 18px; }
+  .details-content { margin: 10px 0; }
+  .history-list { list-style: none; padding: 0; margin: 4px 0; }
+  .history-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 5px 0; border-top: 1px solid var(--border); }
+  .muted, small { color: var(--indigo); }
+  .card-marker { display: inline-grid; place-items: center; min-height: 22px; padding: 2px 6px; border-radius: var(--control-radius); background: #f0f1f3; color: #475268; font-size: .77rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+  .card-marker.published { width: 22px; height: 22px; padding: 0; color: #fff; background: var(--published-blue); font-size: 13px; font-weight: 800; line-height: 1; -webkit-text-stroke: 1.4px #5274a3; paint-order: stroke fill; }
+  .result-summary { width: 100%; margin-top: 9px; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+  .result-summary th, .result-summary td { padding: 4px 3px; border-bottom: 1px solid var(--border); text-align: right; }
+  .result-summary tr > :first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+  .result-summary thead th { background: var(--border); font-weight: 650; }
+  .result-summary thead th:first-child { padding-left: 4px; }
+  .result-summary tbody th { font-weight: 550; }
+  .result-summary td { white-space: nowrap; }
+  .result-summary tfoot { background: #f3f5fa; font-weight: 750; }
+  button { border: 1px solid var(--indigo); color: inherit; background: var(--surface); padding: 5px 10px; cursor: pointer; border-radius: 7px; font: inherit; }
+  .primary { background: var(--indigo); color: var(--surface); border-color: var(--indigo); font-weight: 650; }
+  label { display: grid; gap: 4px; margin-bottom: 8px; }
+  .choice { display: flex; align-items: baseline; gap: 8px; }
+  .choice input { width: auto; accent-color: var(--indigo); }
+  input, select { font: inherit; min-width: 0; width: 100%; padding: 5px 7px; border: 1px solid var(--indigo); border-radius: var(--control-radius); }
+  fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0 0 12px; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); gap: 6px 8px; }
+  .filters label { margin: 0; }
+  .filters label:first-child { grid-column: span 2; }
+  progress { display: block; width: 100%; height: 8px; accent-color: var(--violet); margin: 6px 0; }
+  #message { color: #85501d; }
+  #message:empty, #check-in-status:empty { display: none; }
+  #message:not(:empty) { position: sticky; top: 0; z-index: 1; background: var(--cream); border-radius: 7px; padding: 7px 10px; }
+  .weight-exceeded, #message.weight-exceeded { color: #a21b26; font-weight: 650; }
+  .danger { color: #a21b26; border-color: #a21b26; }
+  .meeting-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 94px), 1fr)); gap: 4px; list-style: none; margin: 6px 0; padding: 0; }
+  .meeting-dates button { width: 100%; text-align: left; font-size: .84rem; padding: 4px 6px; }
+  .meeting-dates [aria-current="true"] { font-weight: 750; background: var(--cream); border-color: var(--indigo); }
+  .progress-up { color: var(--progress-positive); font-weight: 750; }
+  .progress-down { color: var(--progress-nonpositive); font-weight: 650; }
+  progress.progress-up { accent-color: var(--progress-positive); }
+  progress.progress-down { accent-color: var(--progress-nonpositive); }
+  .check-in-panel { margin-bottom: 0; }
+  .check-in-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: 6px; margin: 8px 0 12px; padding: 8px; border-radius: 9px; background: var(--border); }
+  .check-in-filters label { margin: 0; }
+  .check-in-filters label:first-child { grid-column: 1 / -1; }
+  .meeting-schedule { border-top: 1px solid var(--border); padding-top: 8px; }
+  .meeting-schedule .row { gap: 6px; }
+  .meeting-schedule label { display: flex; align-items: center; gap: 5px; margin: 0; font-size: .86rem; }
+  .meeting-schedule select { width: auto; }
+  .check-in-panel details, #check-in-results { margin-top: 8px; }
+  #check-in-results form { padding: 9px; background: var(--surface); }
+  .check-in-title { margin: 12px 0 0; }
+  @media (min-width: 880px) {
+    .workspace { grid-template-columns: minmax(0, 1fr) clamp(285px, 28vw, 450px); }
+  }
+  @media (min-width: 880px) and (min-height: 540px) {
+    main { height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+    .workspace { min-height: 0; align-items: stretch; }
+    .okr-panel, .check-in-panel { overflow: auto; scrollbar-gutter: stable; }
+    .okr-panel { padding-right: 4px; }
+  }
+  @media (max-width: 440px) {
+    .filters label:first-child { grid-column: 1 / -1; }
+  }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<form id="sign-in" class="sign-in" aria-labelledby="sign-in-heading">
+  <h1 id="sign-in-heading">Persol OKR System</h1>
+  <p>Choose a demo account to try the workspace.</p>
+  <label>Account <select id="demo-account" required></select></label>
+  <button class="primary">Sign in</button>
+</form>
+<main id="workspace-main" hidden>
+  <header>
+    <nav class="workspace-nav" aria-label="Workspace"><a href="#okr-filters">OKRs</a><a href="#weekly-check-ins">Check-ins</a></nav>
+    <div class="create-actions" role="group" aria-label="Create an objective">
+      <button id="new-company" type="button">New company OKR</button>
+      <button id="new-team" class="primary" type="button">New team OKR</button>
+    </div>
+    <div class="account"><span id="active-account"></span><button id="sign-out" type="button">Sign out</button></div>
+  </header>
+  <section class="hero">
+    <div>
+      <h1>Persol OKR System</h1>
+      <div class="quarter-switcher" aria-label="Persian calendar quarter">
+        <select id="okr-year" aria-label="Persian year"></select>
+        <button type="button" data-quarter="1">Q1</button>
+        <button type="button" data-quarter="2">Q2</button>
+        <button type="button" data-quarter="3">Q3</button>
+        <button type="button" data-quarter="4">Q4</button>
+      </div>
+      <p id="quarter" class="context"></p>
+    </div>
+    <button id="open-company-progress" class="company-progress-button" type="button" aria-haspopup="dialog">
+      <span>Company progress</span><strong id="company-progress-value">—</strong>
+      <svg width="26" height="16" viewBox="0 0 30 18" aria-hidden="true"><path d="M1 16 C8 16 11 14 15 9 S22 2 29 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+    </button>
+  </section>
+  <div class="workspace">
+  <div class="okr-panel">
+  <section id="okr-filters" class="card" aria-label="Filter objectives">
+    <div class="metrics filters">
+      <label>Search OKRs <input id="okr-search" type="search" placeholder="Objective, key result, person…"></label>
+      <label>View <select id="okr-status"><option value="all">All objectives</option><option value="published">Published</option><option value="draft">Drafts</option></select></label>
+      <label>Level <select id="okr-level"><option value="all">All levels</option><option value="company">Company</option><option value="team">Team</option><option value="personal">Personal</option></select></label>
+      <label>Team <select id="okr-team"><option value="">All teams</option></select></label>
+      <label>Shared status <select id="okr-shared"><option value="all">All objectives</option><option value="shared">Shared</option><option value="not-shared">Not shared</option></select></label>
+      <label>Responsible person <select id="okr-responsible"><option value="">All people</option></select></label>
+    </div>
+  </section>
+  <p id="message" role="status"></p>
+  <dialog id="objective-dialog" aria-labelledby="form-title">
+    <div class="dialog-heading row">
+      <h2 id="form-title">New objective</h2>
+      <button id="close-editor" type="button" aria-label="Close objective editor">Close</button>
+    </div>
+  <form id="objective-form">
+    <label>Level
+      <select name="level">
+        <option value="company">Company</option>
+        <option value="team">Team</option>
+        <option value="personal" hidden>Personal</option>
+      </select>
+    </label>
+    <label>Objective <input name="title" maxlength="200" required></label>
+    <label class="choice"><input name="shared" type="checkbox"> Shared objective</label>
+    <div id="team-fields" hidden>
+      <label>Team <input name="team" list="teams" maxlength="150" disabled></label>
+      <datalist id="teams"><option value="HR"></option><option value="Finance"></option><option value="Operations"></option></datalist>
+      <fieldset>
+        <legend>Company key results to support (select one or more)</legend>
+        <div id="company-results"></div>
+      </fieldset>
+    </div>
+    <div id="result-fields"></div>
+    <p id="result-total" aria-live="polite"></p>
+    <p id="editor-message" role="status"></p>
+    <div class="row">
+      <button id="add-result" type="button">Add key result</button>
+      <div><button id="cancel" type="button">Cancel</button> <button id="save-objective" class="primary">Save draft</button></div>
+    </div>
+  </form>
+  </dialog>
+  <section id="objectives" aria-label="Objectives"></section>
+  </div>
+  <section id="weekly-check-ins" class="card check-in-panel" aria-labelledby="check-in-heading">
+    <h2 id="check-in-heading">Weekly check-ins</h2>
+    <div class="check-in-filters" role="group" aria-label="Filter check-in updates">
+      <label>Search check-ins <input id="check-in-search" type="search" placeholder="Objective, key result, person…"></label>
+      <label id="check-in-team-label">Team <select id="check-in-team"><option value="">All teams</option></select></label>
+      <label>Update status <select id="check-in-filter-status"><option value="all">All updates</option><option value="pending">Needs update</option><option value="done">Updated</option></select></label>
+      <label>Responsible person <select id="check-in-responsible"><option value="">All people</option></select></label>
+    </div>
+    <div class="meeting-schedule">
+    <div class="row">
+      <h3>Upcoming meetings</h3>
+      <label>Repeat every
+        <select id="check-in-weekday">
+          <option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option>
+          <option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option>
+          <option value="6">Saturday</option>
+        </select>
+      </label>
+    </div>
+    <ol id="upcoming-meetings" class="meeting-dates"></ol>
+    <button id="more-meetings" type="button">Show more meetings</button>
+    <details id="past-meetings" hidden>
+      <summary>Past meetings with updates</summary>
+      <ol id="past-meeting-dates" class="meeting-dates"></ol>
+    </details>
+    </div>
+    <p id="check-in-status" role="status"></p>
+    <h3 id="active-meeting-heading" class="check-in-title"></h3>
+    <div id="check-in-results"></div>
+  </section>
+  </div>
+  <dialog id="company-progress-dialog" aria-labelledby="company-progress-heading">
+    <div class="dialog-heading row">
+      <h2 id="company-progress-heading">Company objective progress</h2>
+      <button id="close-company-progress" type="button">Close</button>
+    </div>
+    <div id="company-progress-chart"></div>
+    <ul id="company-progress" class="company-progress-list"></ul>
+  </dialog>
+  <dialog id="objective-details" aria-labelledby="objective-details-title">
+    <div class="dialog-heading row">
+      <h2 id="objective-details-title"></h2>
+      <button id="close-objective-details" type="button" autofocus>Close</button>
+    </div>
+    <div id="objective-details-content" class="details-content"></div>
+    <button id="delete-objective" class="danger" type="button" hidden>Delete objective</button>
+  </dialog>
+</main>
+<template id="result-template">
+  <fieldset>
+    <legend>Key result</legend>
+    <label>Result <input name="result" maxlength="200" required></label>
+    <label>Responsible person <input name="responsible" maxlength="150" required></label>
+    <label>Weight (%) <input name="weight" type="number" min="0.01" max="100" step="0.01" required></label>
+    <div class="metrics">
+      <label>Type
+        <select name="direction" required>
+          <option value="">Choose a type</option>
+          <option value="increasing">Increasing</option>
+          <option value="decreasing">Decreasing</option>
+        </select>
+      </label>
+      <label>Unit <input name="unit" maxlength="40" placeholder="days" required></label>
+      <label>Baseline <input name="baseline" type="number" step="any" required></label>
+      <label>Target <input name="target" type="number" step="any" required></label>
+    </div>
+    <button class="remove-result" type="button" hidden>Remove key result</button>
+  </fieldset>
+</template>
+<script>
+  const storageKey = 'okr-workspace-preview-v1';
+  const form = document.querySelector('#objective-form');
+  const fields = document.querySelector('#result-fields');
+  const list = document.querySelector('#objectives');
+  const message = document.querySelector('#message');
+  const teamFields = document.querySelector('#team-fields');
+  const companyResults = document.querySelector('#company-results');
+  const search = document.querySelector('#okr-search');
+  const statusFilter = document.querySelector('#okr-status');
+  const levelFilter = document.querySelector('#okr-level');
+  const teamFilter = document.querySelector('#okr-team');
+  const sharedFilter = document.querySelector('#okr-shared');
+  const responsibleFilter = document.querySelector('#okr-responsible');
+  const weekdayField = document.querySelector('#check-in-weekday');
+  const upcomingMeetings = document.querySelector('#upcoming-meetings');
+  const pastMeetings = document.querySelector('#past-meetings');
+  const pastMeetingDates = document.querySelector('#past-meeting-dates');
+  const checkInResults = document.querySelector('#check-in-results');
+  const checkInStatus = document.querySelector('#check-in-status');
+  const checkInSearch = document.querySelector('#check-in-search');
+  const checkInTeam = document.querySelector('#check-in-team');
+  const checkInFilterStatus = document.querySelector('#check-in-filter-status');
+  const checkInResponsible = document.querySelector('#check-in-responsible');
+  const editorDialog = document.querySelector('#objective-dialog');
+  const editorMessage = document.querySelector('#editor-message');
+  const companyProgressDialog = document.querySelector('#company-progress-dialog');
+  const companyProgressValue = document.querySelector('#company-progress-value');
+  const companyProgressChart = document.querySelector('#company-progress-chart');
+  const objectiveDetails = document.querySelector('#objective-details');
+  const detailsTitle = document.querySelector('#objective-details-title');
+  const detailsContent = document.querySelector('#objective-details-content');
+  const deleteButton = document.querySelector('#delete-objective');
+  let detailedObjective = null;
+  const activeMeetingHeading = document.querySelector('#active-meeting-heading');
+  const originalResults = new WeakMap();
+  let editingObjective = null;
+  const persianCalendar = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',
+    { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+  const quarterLabels = ['1 Farvardin – 31 Khordad', '1 Tir – 31 Shahrivar',
+    '1 Mehr – 30 Azar', '1 Dey – 29 Esfand'];
+  const quarterButtons = [...document.querySelectorAll('[data-quarter]')];
+  const yearField = document.querySelector('#okr-year');
+  const quarterRange = document.querySelector('#quarter');
+  const companyHeader = document.querySelector('#company-progress');
+  const signIn = document.querySelector('#sign-in');
+  const accountField = document.querySelector('#demo-account');
+  const workspace = document.querySelector('#workspace-main');
+  let activeAccount = null;
+  const currentPeriod = persianDate(tehranToday());
+  let selectedYear = currentPeriod.year;
+  let selectedQuarter = currentPeriod.quarter;
+
+  function tehranToday() {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'Asia/Tehran'
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+    return new Date(values.year, values.month - 1, values.day, 12);
+  }
+
+  function persianDate(date) {
+    const parts = persianCalendar.formatToParts(new Date(dateKey(date) + 'T12:00:00Z'));
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+    return { ...values, quarter: Math.ceil(values.month / 3) };
+  }
+
+  function isInQuarter(date) {
+    const { year, month, day, quarter } = persianDate(date);
+    return year === selectedYear && quarter === selectedQuarter && !(month === 12 && day > 29);
+  }
+
+  function quarterObjectives() {
+    return objectives.filter(objective => objective.year === selectedYear && objective.quarter === selectedQuarter);
+  }
+
+  const sample = [{
+    title: 'Help new employees get productive faster',
+    published: true,
+    results: [{ title: 'Reduce average onboarding time', unit: 'days', direction: 'decreasing', baseline: 20, target: 5, history: [14] }]
+  }];
+  let objectives = sample;
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved) objectives = JSON.parse(saved);
+    weekdayField.value = String(Number(localStorage.getItem(storageKey + '-weekday')) || 0);
+  } catch {
+    message.textContent = 'Browser storage is unavailable. Changes may be lost when you close this page.';
+  }
+  let nextId = objectives.reduce((max, objective) => Math.max(max,
+    ...objective.results.map(result => result.id ?? 0)), 0) + 1;
+  let nextObjectiveId = objectives.reduce((max, objective) => Math.max(max, objective.id ?? 0), 0) + 1;
+  const wholeWeight = 10000;
+  const toWeight = value => Math.round(Number(value) * 100);
+  const percentWeight = weight => (weight / 100) + '%';
+  const totalWeight = entries => entries.reduce((sum, entry) => sum + entry.weight, 0);
+  const teamKey = name => name.trim().toLowerCase();
+
+  function distributeWeights(entries) {
+    if (!entries.length || entries.every(entry => entry.weight !== undefined)) return;
+    const unweighted = entries.filter(entry => entry.weight === undefined);
+    const remaining = Math.max(0, wholeWeight - totalWeight(entries.filter(entry => entry.weight !== undefined)));
+    unweighted.forEach((entry, index) => {
+      entry.weight = Math.floor(remaining / unweighted.length) + Number(index < remaining % unweighted.length);
+    });
+  }
+
+  for (const objective of objectives) {
+    objective.id ??= nextObjectiveId++;
+    objective.year ??= currentPeriod.year;
+    objective.quarter ??= currentPeriod.quarter;
+    delete objective.weight;
+    delete objective.pendingWeight;
+    distributeWeights(objective.results);
+  }
+
+  function demoAccounts() {
+    const teams = new Map(['BS', 'HR', 'Finance', 'Operations'].map(team => [teamKey(team), team]));
+    for (const objective of objectives) {
+      if (objective.level === 'team' && !teams.has(teamKey(objective.team))) {
+        teams.set(teamKey(objective.team), objective.team);
+      }
+    }
+    return new Map([
+      ['admin', { id: 'admin', label: 'Workspace admin', team: null }],
+      ...[...teams].map(([key, team]) => ['team:' + key, { id: 'team:' + key, label: team + ' team lead', team }])
+    ]);
+  }
+
+  function canManageLevel(level, team) {
+    return Boolean(activeAccount && (!activeAccount.team ||
+      (level === 'team' && teamKey(team) === teamKey(activeAccount.team))));
+  }
+
+  function canManage(objective) {
+    return canManageLevel(objective.level, objective.team);
+  }
+
+  function canDelete() {
+    return activeAccount?.id === 'admin';
+  }
+
+  function canView(objective) {
+    return canManage(objective) || Boolean(activeAccount && objective.level === 'company' && objective.published);
+  }
+
+  function resetFilters() {
+    search.value = '';
+    statusFilter.value = 'all';
+    levelFilter.value = 'all';
+    teamFilter.value = '';
+    sharedFilter.value = 'all';
+    responsibleFilter.value = '';
+  }
+
+  function showAccount(account) {
+    activeAccount = account ?? null;
+    signIn.hidden = Boolean(activeAccount);
+    workspace.hidden = !activeAccount;
+    if (!activeAccount) {
+      accountField.replaceChildren(new Option('Choose an account', ''));
+      for (const [id, entry] of demoAccounts()) accountField.add(new Option(entry.label, id));
+      accountField.focus();
+      return;
+    }
+    document.querySelector('#active-account').textContent = activeAccount.label + ' · Demo';
+    document.querySelector('#new-company').hidden = Boolean(activeAccount.team);
+    document.querySelector('#check-in-team-label').hidden = Boolean(activeAccount.team);
+    weekdayField.disabled = Boolean(activeAccount.team);
+    resetFilters();
+    checkInSearch.value = '';
+    checkInTeam.value = '';
+    checkInFilterStatus.value = 'all';
+    checkInResponsible.value = '';
+    showQuarter();
+  }
+
+  function element(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value !== undefined) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function save() {
+    message.classList.remove('weight-exceeded');
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(objectives));
+      message.textContent = '';
+    } catch {
+      message.textContent = 'Changes are available for this session. Browser storage could not save them.';
+    }
+    render();
+  }
+
+  const measurement = entry => typeof entry === 'number' ? entry : entry?.value;
+
+  function resultProgress(result, value = measurement(result.history.at(-1))) {
+    const measured = value ?? result.baseline;
+    return Math.max(0, Math.min(1, (measured - result.baseline) / (result.target - result.baseline)));
+  }
+
+  function previousMeetingDate() {
+    let previous;
+    for (const objective of quarterObjectives()) {
+      for (const result of objective.results) {
+        for (const entry of result.history) {
+          if (entry.meeting && entry.meeting < selectedMeeting && (!previous || entry.meeting > previous)) {
+            previous = entry.meeting;
+          }
+        }
+      }
+    }
+    return previous;
+  }
+
+  function priorResultProgress(result, meeting) {
+    if (!meeting) return resultProgress(result, measurement(result.history.at(-2)) ?? result.baseline);
+    let latestDate = '';
+    let priorValue = result.baseline;
+    for (const entry of result.history) {
+      const date = entry.meeting ?? entry.recordedOn;
+      if (date && date <= meeting && date >= latestDate) {
+        latestDate = date;
+        priorValue = measurement(entry);
+      }
+    }
+    return resultProgress(result, priorValue);
+  }
+
+  function progressChange(current, prior, meeting) {
+    const difference = Math.round(current * 100) - Math.round(prior * 100);
+    const change = difference === 0 ? 'No change' : (difference > 0 ? '+' : '−')
+      + Math.abs(difference) + (Math.abs(difference) === 1 ? ' percentage point' : ' percentage points');
+    const reference = meeting
+      ? ' vs. ' + new Date(meeting + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+      : ' vs. prior check-in or baseline';
+    const line = element('p');
+    const last = Math.round(prior * 100);
+    line.append(element('span', change, progressClass(difference)), document.createTextNode(reference + ' ('),
+      progressText('span', last), document.createTextNode(')'));
+    return line;
+  }
+
+  function progressClass(percent) {
+    return percent > 0 ? 'progress-up' : 'progress-down';
+  }
+
+  function progressText(tag, percent, prefix = '', style = '') {
+    return element(tag, prefix + percent + '%', [progressClass(percent), style].filter(Boolean).join(' '));
+  }
+
+  function progressValues(current, prior) {
+    const last = Math.round(prior * 100);
+    const overall = Math.round(current * 100);
+    const change = overall - last;
+    return {
+      last, overall,
+      thisPeriod: (change > 0 ? '+' : '') + change + '%',
+      change
+    };
+  }
+
+  function changeCell(tag, values, label = '') {
+    const cell = element(tag, label + values.thisPeriod, progressClass(values.change));
+    cell.title = 'Change since the prior check-in: ' + values.change + ' percentage points';
+    return cell;
+  }
+
+  function cardProgressSummary(current, prior) {
+    const values = progressValues(current, prior);
+    const summary = element('div', undefined, 'objective-summary');
+    summary.setAttribute('aria-label', 'Last period ' + values.last + ' percent, change this period ' +
+      values.change + ' percentage points, overall ' + values.overall + ' percent');
+    summary.append(progressText('span', values.last, 'Last '),
+      changeCell('span', values, 'This period '),
+      progressText('span', values.overall, 'Overall ', 'overall'));
+    return summary;
+  }
+
+  function resultSummaryRow(label, current, previous) {
+    const row = element('tr');
+    const title = element('th', label);
+    title.scope = 'row';
+    const values = progressValues(current, previous);
+    row.append(title, progressText('td', values.last), changeCell('td', values), progressText('td', values.overall));
+    return row;
+  }
+
+  function cardResultSummary(objective, current, previous, showTotal = false) {
+    const table = element('table', undefined, 'result-summary');
+    table.setAttribute('aria-label', objective.title + ' key result progress');
+    const headings = element('thead');
+    const headingRow = element('tr');
+    for (const label of ['Key result', showTotal ? 'Last period' : 'Last', 'This period', 'Overall']) {
+      const heading = element('th', label);
+      heading.scope = 'col';
+      headingRow.append(heading);
+    }
+    headings.append(headingRow);
+    const body = element('tbody');
+    for (const result of objective.results) {
+      body.append(resultSummaryRow(result.title, current(result), previous(result)));
+    }
+    table.append(headings, body);
+    if (showTotal) {
+      const footer = element('tfoot');
+      footer.append(resultSummaryRow('Objective total', weightedProgress(objective.results, current),
+        weightedProgress(objective.results, previous)));
+      table.append(footer);
+    }
+    return table;
+  }
+
+  function cardMarker(text, label, style) {
+    const marker = element('span', text, style ? 'card-marker ' + style : 'card-marker');
+    marker.title = label;
+    marker.setAttribute('role', 'img');
+    marker.setAttribute('aria-label', label);
+    return marker;
+  }
+
+  function cardMarkers(objective) {
+    const markers = element('div', undefined, 'card-markers');
+    if (objective.published) markers.append(cardMarker('✓', 'Published', 'published'), pinButton(objective));
+    if (objective.level === 'company') markers.append(cardMarker('Company Level', 'Company level'));
+    if (objective.level === 'team') {
+      const level = 'Team Level | ' + objective.team;
+      markers.append(cardMarker(level, level));
+    }
+    return markers;
+  }
+
+  function weightedProgress(entries, progress) {
+    const weight = totalWeight(entries);
+    if (!weight) return 0;
+    return entries.reduce((sum, entry) => sum + entry.weight * progress(entry), 0) / weight;
+  }
+
+  function teamProgress(objective, progress = resultProgress) {
+    return weightedProgress(objective.results, progress);
+  }
+
+  function companyResultProgress(result, progress = resultProgress) {
+    const contributors = quarterObjectives().filter(objective => objective.published && objective.level === 'team'
+      && objective.companyResultIds.includes(result.id));
+    if (!contributors.length) return 0;
+    return contributors.reduce((sum, objective) => sum + teamProgress(objective, progress), 0) / contributors.length;
+  }
+
+  function deleteObjective(objective) {
+    if (!canDelete() || !objectives.includes(objective)) return;
+    const resultIds = new Set(objective.results.map(result => result.id).filter(id => id !== undefined));
+    const linked = objective.level === 'company' ? objectives.filter(entry =>
+      entry.companyResultIds?.some(id => resultIds.has(id))) : [];
+    const unlinked = linked.filter(entry => entry.companyResultIds.every(id => resultIds.has(id)));
+    let prompt = 'Delete “' + objective.title + '” and its key results and check-in history?';
+    if (linked.length) prompt += ' Links to its key results will be removed.';
+    if (unlinked.some(entry => entry.published)) {
+      prompt += ' Team objectives that lose all their links will return to draft.';
+    }
+    if (!window.confirm(prompt)) return;
+    for (const entry of linked) entry.companyResultIds = entry.companyResultIds.filter(id => !resultIds.has(id));
+    for (const entry of unlinked) entry.published = false;
+    objectives = objectives.filter(entry => entry !== objective);
+    if (detailedObjective === objective) {
+      objectiveDetails.close();
+      detailedObjective = null;
+    }
+    if (editingObjective === objective || linked.includes(editingObjective)) {
+      editorDialog.close();
+      editingObjective = null;
+    }
+    save();
+  }
+
+  function weeklyDates(start, weekday, count) {
+    const first = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 12);
+    first.setDate(first.getDate() + (weekday - first.getDay() + 7) % 7);
+    return Array.from({ length: count }, (_, index) => {
+      const date = new Date(first);
+      date.setDate(first.getDate() + 7 * index);
+      return date;
+    });
+  }
+
+  function dateKey(date) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map(value => String(value).padStart(2, '0')).join('-');
+  }
+
+  function quarterAnchor() {
+    const anchors = [[2, 18], [5, 18], [8, 19], [11, 19]];
+    const [month, day] = anchors[selectedQuarter - 1];
+    return new Date(selectedYear + 621, month, day, 12);
+  }
+
+  let selectedMeeting;
+  let meetingsToShow = 12;
+
+  function meetingButton(date) {
+    const item = element('li');
+    const label = new Date(date + 'T12:00:00').toLocaleDateString(undefined,
+      { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+    const button = element('button', label);
+    button.type = 'button';
+    button.dataset.meeting = date;
+    button.setAttribute('aria-current', String(date === selectedMeeting));
+    button.addEventListener('click', () => {
+      selectedMeeting = date;
+      for (const candidate of document.querySelectorAll('button[data-meeting]')) {
+        candidate.setAttribute('aria-current', String(candidate.dataset.meeting === date));
+      }
+      checkInStatus.textContent = '';
+      render();
+    });
+    item.append(button);
+    return item;
+  }
+
+  function updateMeetingDates({ reset = false } = {}) {
+    const now = tehranToday();
+    const todayKey = dateKey(now);
+    // The Persian quarter starts within the first week after these Gregorian anchor dates.
+    const anchor = quarterAnchor();
+    const start = now > anchor ? now : anchor;
+    const scheduled = weeklyDates(start, Number(weekdayField.value), 16).filter(isInQuarter).map(dateKey);
+    const dates = scheduled.slice(0, meetingsToShow);
+    document.querySelector('#more-meetings').hidden = scheduled.length <= meetingsToShow;
+    const historyDates = quarterObjectives().filter(canManage).flatMap(objective => objective.results
+      .flatMap(result => result.history.map(entry => entry.meeting).filter(Boolean)));
+    const past = [...new Set(historyDates)].filter(date => date < todayKey).sort();
+    const upcoming = [...new Set([...dates, ...historyDates.filter(date => date >= todayKey)])].sort();
+    if (reset || ![...past, ...upcoming].includes(selectedMeeting)) selectedMeeting = upcoming[0] ?? past.at(-1);
+    upcomingMeetings.replaceChildren(...upcoming.map(meetingButton));
+    if (!upcoming.length) upcomingMeetings.append(element('li', 'No upcoming meetings this quarter.', 'muted'));
+    pastMeetingDates.replaceChildren(...past.map(meetingButton));
+    pastMeetings.hidden = !past.length;
+    if (!upcoming.length && past.length) pastMeetings.open = true;
+    renderWeeklyCheckIns();
+  }
+
+  function matchesObjectiveSearch(objective, query) {
+    return [objective.title, objective.team, ...objective.results.flatMap(result => [result.title, result.responsible])]
+      .join(' ').toLowerCase().includes(query);
+  }
+
+  function responsibleKey(name) {
+    return (name ?? '').trim().toLowerCase();
+  }
+
+  function populateResponsibleFilter(select, source) {
+    const selected = select.value;
+    const people = new Map();
+    for (const objective of source) {
+      for (const result of objective.results) {
+        const key = responsibleKey(result.responsible);
+        if (key && !people.has(key)) people.set(key, result.responsible.trim());
+      }
+    }
+    select.replaceChildren(new Option('All people', ''));
+    for (const [key, name] of [...people].sort((a, b) => a[1].localeCompare(b[1]))) {
+      select.add(new Option(name, key));
+    }
+    if (people.has(selected)) select.value = selected;
+  }
+
+  function matchesResponsible(objective, person) {
+    return !person || objective.results.some(result => responsibleKey(result.responsible) === person);
+  }
+
+  function meetingUpdateCount(objective, meeting) {
+    return objective.results.filter(result => result.history.some(entry => entry.meeting === meeting)).length;
+  }
+
+  function matchesCheckInFilters(objective, meeting, query, team, status) {
+    if (team && teamKey(objective.team) !== team) return false;
+    if (!matchesObjectiveSearch(objective, query)) return false;
+    const updated = meetingUpdateCount(objective, meeting) === objective.results.length;
+    return status === 'all' || updated === (status === 'done');
+  }
+
+  function renderWeeklyCheckIns() {
+    checkInResults.replaceChildren();
+    const meeting = selectedMeeting;
+    activeMeetingHeading.textContent = meeting ? 'Updates for ' + new Date(meeting + 'T12:00:00')
+      .toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : '';
+    if (!meeting) return;
+    const available = quarterObjectives().filter(objective => objective.level === 'team' && objective.published && canManage(objective));
+    populateResponsibleFilter(checkInResponsible, available);
+    const selectedTeam = checkInTeam.value;
+    const teams = new Map(available.map(objective => [teamKey(objective.team), objective.team]));
+    checkInTeam.replaceChildren(new Option('All teams', ''));
+    for (const [key, name] of teams) checkInTeam.add(new Option(name, key));
+    if (teams.has(selectedTeam)) checkInTeam.value = selectedTeam;
+    if (!available.length) {
+      checkInResults.append(element('p', 'Publish team objectives to update them here.', 'muted'));
+      return;
+    }
+    const query = checkInSearch.value.trim().toLowerCase();
+    const visible = available.filter(objective =>
+      matchesCheckInFilters(objective, meeting, query, checkInTeam.value, checkInFilterStatus.value)
+      && matchesResponsible(objective, checkInResponsible.value));
+    if (!visible.length) checkInResults.append(element('p', 'No check-ins match your filters.', 'muted'));
+    for (const objective of visible) {
+      const update = element('form');
+      const count = meetingUpdateCount(objective, meeting);
+      update.append(element('h3', objective.team + ' · ' + objective.title),
+        element('p', count + ' of ' + objective.results.length + ' key results updated', 'muted'));
+      const measurements = objective.results.map(result => {
+        const label = element('label', result.title + ' (' + result.unit + ')');
+        const input = element('input');
+        input.type = 'number';
+        input.step = 'any';
+        const existing = result.history.find(entry => entry.meeting === meeting);
+        input.value = existing?.value ?? '';
+        input.placeholder = 'Latest: ' + (measurement(result.history.at(-1)) ?? result.baseline);
+        label.append(input);
+        update.append(label);
+        return { result, input };
+      });
+      update.append(element('button', 'Save meeting updates', 'primary'));
+      update.addEventListener('submit', event => {
+        event.preventDefault();
+        let changed = false;
+        for (const { result, input } of measurements) {
+          if (!Number.isFinite(input.valueAsNumber)) continue;
+          const previous = result.history.findIndex(entry => entry.meeting === meeting);
+          if (previous !== -1 && result.history[previous].value === input.valueAsNumber) continue;
+          if (previous !== -1) result.history.splice(previous, 1);
+          result.history.push({ value: input.valueAsNumber, meeting });
+          changed = true;
+        }
+        if (changed) save();
+        checkInStatus.textContent = changed ? 'Meeting updates saved. Company progress recalculated.' : 'Enter a new measurement to update progress.';
+      });
+      checkInResults.append(update);
+    }
+  }
+
+  checkInSearch.addEventListener('input', renderWeeklyCheckIns);
+  for (const filter of [checkInTeam, checkInFilterStatus, checkInResponsible]) filter.addEventListener('change', renderWeeklyCheckIns);
+  weekdayField.addEventListener('change', () => {
+    try {
+      localStorage.setItem(storageKey + '-weekday', weekdayField.value);
+      checkInStatus.textContent = 'Weekly schedule saved.';
+    } catch {
+      checkInStatus.textContent = 'The schedule is available for this session. Browser storage could not save it.';
+    }
+    meetingsToShow = 12;
+    updateMeetingDates({ reset: true });
+  });
+  document.querySelector('#more-meetings').addEventListener('click', () => {
+    meetingsToShow += 12;
+    updateMeetingDates();
+  });
+
+  function renderResult(result, canCheckIn, isCompany, comparisonMeeting) {
+    const item = element('div', undefined, 'result');
+    const current = measurement(result.history.at(-1)) ?? result.baseline;
+    const progress = isCompany ? companyResultProgress(result) : resultProgress(result);
+    const prior = isCompany ? companyResultProgress(result, entry => priorResultProgress(entry, comparisonMeeting))
+      : priorResultProgress(result, comparisonMeeting);
+    const percent = Math.round(progress * 100);
+    const bar = element('progress', undefined, progressClass(percent));
+    bar.max = 100;
+    bar.value = percent;
+    bar.setAttribute('aria-label', result.title + ' progress');
+    const direction = result.direction ?? (result.target > result.baseline ? 'increasing' : 'decreasing');
+    const typeLabel = direction === 'increasing' ? 'Increasing' : 'Decreasing';
+    const measurementLine = element('p', undefined, 'muted');
+    measurementLine.append(progressText('span', percent), document.createTextNode(
+      isCompany ? ' · From linked team objectives' :
+        ' · ' + current + ' ' + result.unit + ' · Target ' + result.target + ' ' + result.unit));
+    item.append(element('h3', result.title),
+      element('p', 'Weight ' + percentWeight(result.weight) + ' · ' +
+        (result.responsible ? 'Responsible: ' + result.responsible : 'Responsible person unassigned'), 'muted'),
+      element('p', typeLabel + ' · ' + result.baseline + ' → ' + result.target + ' ' + result.unit, 'muted'),
+      bar, measurementLine, progressChange(progress, prior, comparisonMeeting));
+    if (canCheckIn && !isCompany) {
+      const checkIn = element('details');
+      const checkInForm = element('form');
+      const label = element('label', 'Latest measurement (' + result.unit + ')');
+      const input = element('input');
+      input.type = 'number';
+      input.step = 'any';
+      input.required = true;
+      label.append(input);
+      checkInForm.append(label, element('button', 'Save check-in', 'primary'));
+      checkInForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!Number.isFinite(input.valueAsNumber)) return;
+        result.history.push({ value: input.valueAsNumber, recordedOn: dateKey(tehranToday()) });
+        save();
+      });
+      checkIn.append(element('summary', 'Record a check-in'), checkInForm);
+      item.append(checkIn);
+    }
+    item.append(renderCheckInHistory(result, isCompany));
+    return item;
+  }
+
+  function renderCheckInHistory(result, isCompany) {
+    const history = element('section');
+    history.append(element('h4', 'Check-in history'));
+    const entries = isCompany ? companyHistoryDates([{ results: [result] }]).reverse().map(date => {
+      const progress = companyResultProgress(result, entry => priorResultProgress(entry, date));
+      return { date, percent: Math.round(progress * 100), source: ' · Team rollup' };
+    }) : [...result.history].reverse().map(entry => ({
+      date: entry.meeting ?? entry.recordedOn,
+      label: measurement(entry) + ' ' + result.unit,
+      percent: Math.round(resultProgress(result, measurement(entry)) * 100),
+      source: entry.meeting ? ' · Weekly meeting' : ''
+    }));
+    if (!entries.length) {
+      history.append(element('p', 'No check-ins recorded.', 'muted'));
+      return history;
+    }
+    const updates = element('ul', undefined, 'history-list');
+    for (const entry of entries) {
+      const dateLabel = entry.date ? new Date(entry.date + 'T12:00:00').toLocaleDateString(undefined,
+        { year: 'numeric', month: 'short', day: 'numeric' }) : 'Date unavailable';
+      const row = element('li');
+      const value = element('span', entry.label ? entry.label + ' · ' : undefined);
+      value.append(progressText('strong', entry.percent));
+      row.append(element('span', dateLabel + entry.source), value);
+      updates.append(row);
+    }
+    history.append(updates);
+    return history;
+  }
+
+  function renderObjectiveDetails(objective) {
+    detailsTitle.textContent = objective.title;
+    detailsContent.replaceChildren();
+    deleteButton.hidden = !canDelete();
+    const isCompany = objective.level === 'company';
+    const comparisonMeeting = previousMeetingDate();
+    const prior = result => priorResultProgress(result, comparisonMeeting);
+    const currentForResult = isCompany ? companyResultProgress : resultProgress;
+    const priorForResult = isCompany ? result => companyResultProgress(result, prior) : prior;
+    detailsContent.append(cardResultSummary(objective, currentForResult, priorForResult, true));
+    if (objective.level === 'team') {
+      detailsContent.append(element('h3', 'Linked company key results'));
+      const linked = publishedCompanyResults().filter(({ result }) => objective.companyResultIds.includes(result.id));
+      if (linked.length) {
+        const alignment = element('ul', undefined, 'alignment');
+        for (const { result, companyObjective } of linked) {
+          alignment.append(element('li', companyObjective.title + ' · ' + result.title));
+        }
+        detailsContent.append(alignment);
+      } else {
+        detailsContent.append(element('p', 'No company key results linked.', 'muted'));
+      }
+    }
+    const canCheckIn = objective.published && canManage(objective);
+    for (const result of objective.results) detailsContent.append(renderResult(result, canCheckIn, isCompany, comparisonMeeting));
+  }
+
+  function openObjectiveDetails(objective) {
+    if (!canView(objective)) return;
+    detailedObjective = objective;
+    renderObjectiveDetails(objective);
+    objectiveDetails.showModal();
+    objectiveDetails.scrollTop = 0;
+  }
+
+  document.querySelector('#close-objective-details').addEventListener('click', () => objectiveDetails.close());
+  deleteButton.addEventListener('click', () => {
+    if (detailedObjective) deleteObjective(detailedObjective);
+  });
+
+  function render() {
+    renderWeeklyCheckIns();
+    renderCompanyHeader();
+    if (objectiveDetails.open && detailedObjective) renderObjectiveDetails(detailedObjective);
+    const comparisonMeeting = previousMeetingDate();
+    const priorProgress = result => priorResultProgress(result, comparisonMeeting);
+    list.replaceChildren();
+    const selectedTeam = teamFilter.value;
+    const available = quarterObjectives().filter(canView);
+    populateResponsibleFilter(responsibleFilter, available);
+    const teams = new Map(available.filter(objective => objective.level === 'team')
+      .map(objective => [teamKey(objective.team), objective.team]));
+    teamFilter.replaceChildren(new Option('All teams', ''));
+    for (const [key, name] of teams) teamFilter.add(new Option(name, key));
+    if (teams.has(selectedTeam)) teamFilter.value = selectedTeam;
+    const query = search.value.trim().toLowerCase();
+    const visible = available.filter(objective => {
+      const level = objective.level ?? 'personal';
+      const status = objective.published ? 'published' : 'draft';
+      return (statusFilter.value === 'all' || statusFilter.value === status)
+        && (levelFilter.value === 'all' || levelFilter.value === level)
+        && (!teamFilter.value || (level === 'team' && teamKey(objective.team) === teamFilter.value))
+        && (sharedFilter.value === 'all' || Boolean(objective.shared) === (sharedFilter.value === 'shared'))
+        && matchesResponsible(objective, responsibleFilter.value)
+        && matchesObjectiveSearch(objective, query);
+    }).sort(comparePins);
+    if (!visible.length) list.append(element('p', 'No objectives match your filters.', 'muted'));
+    for (const objective of visible) {
+      const card = element('article', undefined, 'card');
+      card.id = 'objective-' + objective.id;
+      card.tabIndex = -1;
+      const heading = element('div', undefined, 'objective-heading');
+      const isCompany = objective.level === 'company';
+      const currentForResult = isCompany ? companyResultProgress : resultProgress;
+      const priorForResult = isCompany ? result => companyResultProgress(result, priorProgress) : priorProgress;
+      const progress = weightedProgress(objective.results, currentForResult);
+      const prior = weightedProgress(objective.results, priorForResult);
+      const content = element('div');
+      const caption = [objective.level === 'team' || isCompany ? '' : 'Personal',
+        objective.published ? '' : 'Draft', objective.shared ? 'Shared' : ''].filter(Boolean).join(' · ');
+      if (caption) content.append(element('p', caption, 'objective-caption muted'));
+      const title = element('div', undefined, 'objective-title');
+      title.append(element('h2', objective.title), cardProgressSummary(progress, prior));
+      content.append(title);
+      heading.append(cardMarkers(objective), content);
+      card.append(heading, cardResultSummary(objective, currentForResult, priorForResult));
+      const editable = canManage(objective);
+      const actions = element('div', undefined, 'objective-actions');
+      const details = element('button', 'More details');
+      details.addEventListener('click', () => openObjectiveDetails(objective));
+      actions.append(details);
+      if (editable) {
+        const edit = element('button', 'Edit objective');
+        edit.addEventListener('click', () => openObjective(objective.level ?? 'personal', objective));
+        actions.append(edit);
+      }
+      if (editable && !objective.published) {
+        const publish = element('button', 'Publish objective', 'primary');
+        publish.addEventListener('click', () => publishObjective(objective));
+        actions.append(publish);
+      }
+      card.append(actions);
+      list.append(card);
+    }
+  }
+
+  function isPinned(objective) {
+    return objective.published && (objective.pinnedBy?.includes(activeAccount.id) ?? false);
+  }
+
+  function comparePins(first, second) {
+    const firstPinned = isPinned(first);
+    const secondPinned = isPinned(second);
+    if (firstPinned !== secondPinned) return Number(secondPinned) - Number(firstPinned);
+    if (!firstPinned) return 0;
+    return (second.pinOrder?.[activeAccount.id] ?? 0) - (first.pinOrder?.[activeAccount.id] ?? 0);
+  }
+
+  function pinButton(objective) {
+    const pinned = isPinned(objective);
+    const button = element('button', undefined, 'pin-button');
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Pin ' + objective.title);
+    button.setAttribute('aria-pressed', String(pinned));
+    button.title = pinned ? 'Unpin objective' : 'Pin objective';
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const icon = document.createElementNS(svgNamespace, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('width', '10');
+    icon.setAttribute('height', '10');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '1.7');
+    icon.setAttribute('stroke-linejoin', 'round');
+    icon.setAttribute('stroke-linecap', 'round');
+    icon.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(svgNamespace, 'path');
+    path.setAttribute('d', 'M9 3h6v6l3 3v2H6v-2l3-3z M12 14v7');
+    icon.append(path);
+    button.append(icon);
+    button.addEventListener('click', () => {
+      objective.pinOrder ??= {};
+      if (pinned) {
+        objective.pinnedBy = objective.pinnedBy.filter(id => id !== activeAccount.id);
+        delete objective.pinOrder[activeAccount.id];
+      } else {
+        objective.pinnedBy = [...(objective.pinnedBy ?? []), activeAccount.id];
+        objective.pinOrder[activeAccount.id] = Date.now();
+      }
+      save();
+      document.querySelector('#objective-' + objective.id + ' .pin-button')?.focus();
+    });
+    return button;
+  }
+
+  function publishedCompanyObjectives() {
+    return quarterObjectives().filter(objective => objective.level === 'company' && objective.published);
+  }
+
+  function averageCompanyProgress(companies, resultProgressForDate = resultProgress) {
+    const total = companies.reduce((sum, objective) =>
+      sum + weightedProgress(objective.results, result => companyResultProgress(result, resultProgressForDate)), 0);
+    return companies.length ? total / companies.length : 0;
+  }
+
+  function renderCompanyHeader() {
+    const companies = publishedCompanyObjectives();
+    const percent = companies.length ? Math.round(averageCompanyProgress(companies) * 100) : null;
+    companyProgressValue.className = percent === null ? '' : progressClass(percent);
+    companyProgressValue.textContent = percent === null ? '—' : percent + '%';
+  }
+
+  function companyHistoryDates(companies) {
+    const companyResultIds = new Set(companies.flatMap(objective => objective.results.map(result => result.id)));
+    const dates = new Set();
+    for (const objective of quarterObjectives()) {
+      if (objective.level !== 'team' || !objective.published ||
+          !objective.companyResultIds.some(id => companyResultIds.has(id))) continue;
+      for (const result of objective.results) {
+        for (const entry of result.history) {
+          const date = entry.meeting ?? entry.recordedOn;
+          if (date && isInQuarter(new Date(date + 'T12:00:00'))) dates.add(date);
+        }
+      }
+    }
+    return [...dates].sort();
+  }
+
+  function chartElement(tag, attributes) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
+  }
+
+  function companyChart(companies, dates) {
+    const start = quarterAnchor();
+    while (!isInQuarter(start)) start.setDate(start.getDate() + 1);
+    const end = new Date(start);
+    while (isInQuarter(end)) end.setDate(end.getDate() + 1);
+    end.setDate(end.getDate() - 1);
+    const startTime = Date.parse(dateKey(start));
+    const duration = Date.parse(dateKey(end)) - startTime;
+    const x = fraction => 38 + 480 * fraction;
+    const y = progress => 120 - 104 * progress;
+    const chart = chartElement('svg', {
+      viewBox: '0 0 530 141', class: 'company-chart', role: 'img',
+      'aria-label': 'Company progress by date compared with an illustrative S-curve'
+    });
+    for (const progress of [0, .5, 1]) {
+      chart.append(chartElement('line', { x1: x(0), y1: y(progress), x2: x(1), y2: y(progress), stroke: '#d3def2' }));
+      const label = chartElement('text', { x: 32, y: y(progress) + 4, 'text-anchor': 'end', fill: 'currentColor', 'font-size': 11 });
+      label.textContent = progress * 100 + '%';
+      chart.append(label);
+    }
+    const plan = Array.from({ length: 25 }, (_, index) => {
+      const t = index / 24;
+      return x(t) + ',' + y(t * t * (3 - 2 * t));
+    });
+    chart.append(chartElement('polyline', {
+      points: plan.join(' '), fill: 'none', stroke: '#6453f3', 'stroke-width': 2, 'stroke-dasharray': '5 4'
+    }));
+    const observations = dates.map(date => ({
+      date,
+      x: x((Date.parse(date) - startTime) / duration),
+      y: y(averageCompanyProgress(companies, result => priorResultProgress(result, date)))
+    }));
+    if (observations.length) chart.append(chartElement('polyline', {
+      points: observations.map(point => point.x + ',' + point.y).join(' '),
+      fill: 'none', stroke: '#2e327d', 'stroke-width': 2.5
+    }));
+    for (const point of observations) {
+      const percent = Math.round((120 - point.y) / 104 * 100);
+      const dot = chartElement('circle', { cx: point.x, cy: point.y, r: 3, fill: 'currentColor', class: progressClass(percent) });
+      const title = chartElement('title', {});
+      title.textContent = point.date + ' · ' + percent + '%';
+      dot.append(title);
+      chart.append(dot);
+    }
+    for (const [date, fraction, align] of [[start, 0, 'start'], [end, 1, 'end']]) {
+      const label = chartElement('text', { x: x(fraction), y: 138, 'text-anchor': align, fill: 'currentColor', 'font-size': 11 });
+      label.textContent = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      chart.append(label);
+    }
+    return chart;
+  }
+
+  function openCompanyProgress() {
+    const companies = publishedCompanyObjectives();
+    companyHeader.replaceChildren();
+    companyProgressChart.replaceChildren();
+    if (!companies.length) {
+      companyProgressChart.append(element('p', 'No published company objectives this quarter.', 'muted'));
+    } else {
+      const dates = companyHistoryDates(companies);
+      const legend = element('div', undefined, 'chart-legend');
+      if (dates.length) legend.append(element('span', 'Recorded progress', 'actual-key'));
+      legend.append(element('span', 'Illustrative S-curve', 'plan-key'));
+      companyProgressChart.append(companyChart(companies, dates), legend);
+      if (!dates.length) companyProgressChart.append(element('p', 'Recorded progress appears after a dated team check-in.', 'muted'));
+      for (const objective of companies) {
+        const progress = Math.round(weightedProgress(objective.results, companyResultProgress) * 100);
+        const item = element('li');
+        item.append(element('span', objective.title), progressText('strong', progress));
+        companyHeader.append(item);
+      }
+    }
+    companyProgressDialog.showModal();
+  }
+
+  document.querySelector('#open-company-progress').addEventListener('click', openCompanyProgress);
+  document.querySelector('#close-company-progress').addEventListener('click', () => companyProgressDialog.close());
+
+  function showQuarter() {
+    quarterButtons.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.quarter) === selectedQuarter)));
+    quarterRange.textContent = quarterLabels[selectedQuarter - 1] + ' ' + selectedYear;
+    if (editorDialog.open) editorDialog.close();
+    if (objectiveDetails.open) objectiveDetails.close();
+    detailedObjective = null;
+    editingObjective = null;
+    message.textContent = '';
+    checkInStatus.textContent = '';
+    meetingsToShow = 12;
+    updateMeetingDates({ reset: true });
+    render();
+  }
+
+  function publishObjective(objective) {
+    if (objective.level === 'team' && !publishedCompanyResults().some(({ result }) => objective.companyResultIds.includes(result.id))) {
+      message.textContent = 'Edit “' + objective.title + '” and link it to at least one published company key result.';
+      return;
+    }
+    objective.published = true;
+    statusFilter.value = 'published';
+    save();
+  }
+
+  function addResult(result) {
+    fields.append(document.querySelector('#result-template').content.cloneNode(true));
+    const field = fields.lastElementChild;
+    if (result) {
+      originalResults.set(field, result);
+      const values = {
+        result: result.title, responsible: result.responsible ?? '', unit: result.unit,
+        direction: result.direction ?? (result.target > result.baseline ? 'increasing' : 'decreasing'),
+        baseline: result.baseline, target: result.target, weight: result.weight / 100
+      };
+      for (const [name, value] of Object.entries(values)) field.querySelector('[name=' + name + ']').value = value;
+    } else if (fields.children.length === 1) {
+      field.querySelector('[name=weight]').value = '100';
+    }
+    const remove = field.querySelector('.remove-result');
+    const linked = result?.id && objectives.some(objective => objective.companyResultIds?.includes(result.id));
+    if (fields.children.length > 1 && !linked && !result?.history.length) remove.hidden = false;
+    remove.addEventListener('click', () => {
+      remove.closest('fieldset').remove();
+      updateResultTotal();
+    });
+    updateResultTotal();
+  }
+
+  function updateResultTotal() {
+    const weights = [...fields.querySelectorAll('[name=weight]')].map(input => ({ weight: toWeight(input.value) }));
+    showWeightTotal(document.querySelector('#result-total'), 'Key result weights', totalWeight(weights));
+  }
+  function showWeightTotal(node, label, total) {
+    const exceeded = total > wholeWeight;
+    node.classList.toggle('weight-exceeded', exceeded);
+    node.textContent = label + ' total ' + percentWeight(total) + ' of 100%.' +
+      (exceeded ? ' The total exceeds 100%. Reduce the weight of at least one item.' : '');
+  }
+  fields.addEventListener('input', updateResultTotal);
+  search.addEventListener('input', render);
+  for (const filter of [statusFilter, levelFilter, teamFilter, sharedFilter, responsibleFilter]) filter.addEventListener('change', render);
+
+  function publishedCompanyResults() {
+    return quarterObjectives()
+      .filter(objective => objective.level === 'company' && objective.published)
+      .flatMap(companyObjective => companyObjective.results.map(result => ({ companyObjective, result })));
+  }
+
+  function updateLevel() {
+    const isTeam = form.elements.level.value === 'team';
+    teamFields.hidden = !isTeam;
+    form.elements.team.disabled = !isTeam;
+    form.elements.team.required = isTeam;
+    companyResults.replaceChildren();
+    if (!isTeam) return;
+    const availableResults = publishedCompanyResults();
+    if (!availableResults.length) {
+      companyResults.append(element('p', 'Publish a company objective first to make its key results available here.'));
+    }
+    for (const { companyObjective, result } of availableResults) {
+      const label = element('label', undefined, 'choice');
+      const checkbox = element('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = result.id;
+      checkbox.checked = editingObjective?.companyResultIds?.includes(result.id) ?? false;
+      label.append(checkbox, element('span', companyObjective.title + ' · ' + result.title));
+      companyResults.append(label);
+    }
+  }
+
+  form.elements.level.addEventListener('change', updateLevel);
+
+  function openObjective(level, objective = null) {
+    editingObjective = objective;
+    form.reset();
+    fields.replaceChildren();
+    form.elements.level.value = level;
+    form.elements.level.disabled = Boolean(objective || activeAccount.team);
+    document.querySelector('#form-title').textContent = objective ? 'Edit objective' : 'New objective';
+    document.querySelector('#save-objective').textContent = objective ? 'Save changes' : 'Save draft';
+    if (objective) {
+      form.elements.title.value = objective.title;
+      form.elements.shared.checked = Boolean(objective.shared);
+      form.elements.team.value = objective.team ?? '';
+      form.elements.team.readOnly = Boolean(objective.published || activeAccount.team);
+      for (const result of objective.results) addResult(result);
+    } else {
+      form.elements.team.readOnly = Boolean(activeAccount.team);
+      form.elements.team.value = activeAccount.team ?? '';
+      addResult();
+    }
+    updateLevel();
+    editorMessage.textContent = '';
+    editorMessage.classList.remove('weight-exceeded');
+    editorDialog.showModal();
+    editorDialog.scrollTop = 0;
+    form.elements.title.focus();
+  }
+  for (const level of ['company', 'team']) {
+    const button = document.querySelector('#new-' + level);
+    button.addEventListener('click', () => openObjective(level));
+  }
+  for (const id of ['cancel', 'close-editor']) {
+    document.querySelector('#' + id).addEventListener('click', () => editorDialog.close());
+  }
+  document.querySelector('#add-result').addEventListener('click', () => addResult());
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    editorMessage.classList.remove('weight-exceeded');
+    const title = form.elements.title.value.trim();
+    const level = form.elements.level.value;
+    const team = form.elements.team.value.trim();
+    if (!canManageLevel(level, team) || (editingObjective && !canManage(editingObjective))) return;
+    const companyResultIds = [...companyResults.querySelectorAll('input:checked')].map(input => Number(input.value));
+    if (level === 'team' && (!team || !companyResultIds.length)) {
+      editorMessage.textContent = 'Enter a team and select at least one key result from a published company objective.';
+      return;
+    }
+    const results = [...fields.children].map(field => ({
+      title: field.querySelector('[name=result]').value.trim(),
+      responsible: field.querySelector('[name=responsible]').value.trim(),
+      weight: toWeight(field.querySelector('[name=weight]').value),
+      unit: field.querySelector('[name=unit]').value.trim(),
+      direction: field.querySelector('[name=direction]').value,
+      baseline: field.querySelector('[name=baseline]').valueAsNumber,
+      target: field.querySelector('[name=target]').valueAsNumber,
+      id: originalResults.get(field)?.id,
+      history: originalResults.get(field)?.history ?? []
+    }));
+    if (!title || results.some(result => !result.title || !result.unit || !result.responsible)) {
+      editorMessage.textContent = 'Enter an objective name and a name, unit, and responsible person for each key result.';
+      return;
+    }
+    const invalid = results.find(result => result.direction === 'increasing'
+      ? result.target <= result.baseline
+      : result.target >= result.baseline);
+    if (invalid) {
+      const expected = invalid.direction === 'increasing' ? 'higher' : 'lower';
+      editorMessage.textContent = invalid.title + ' needs a target ' + expected + ' than its baseline.';
+      return;
+    }
+    if (totalWeight(results) !== wholeWeight) {
+      showWeightTotal(editorMessage, 'Key result weights', totalWeight(results));
+      return;
+    }
+    for (const result of results) result.id ??= nextId++;
+    const changes = { title, level, team, companyResultIds, shared: form.elements.shared.checked, results };
+    if (editingObjective) {
+      Object.assign(editingObjective, changes);
+    } else {
+      objectives.unshift({ ...changes, id: nextObjectiveId++, year: selectedYear, quarter: selectedQuarter, published: false });
+      resetFilters();
+    }
+    editorDialog.close();
+    save();
+  });
+  const years = [...new Set([currentPeriod.year - 1, currentPeriod.year, currentPeriod.year + 1,
+    ...objectives.map(objective => objective.year)])].sort((a, b) => b - a);
+  for (const year of years) yearField.add(new Option(String(year), String(year)));
+  yearField.value = String(selectedYear);
+  yearField.addEventListener('change', () => {
+    selectedYear = Number(yearField.value);
+    showQuarter();
+  });
+  for (const button of quarterButtons) {
+    button.addEventListener('click', () => {
+      selectedQuarter = Number(button.dataset.quarter);
+      showQuarter();
+    });
+  }
+  signIn.addEventListener('submit', event => {
+    event.preventDefault();
+    const account = demoAccounts().get(accountField.value);
+    if (!account) return;
+    try { sessionStorage.setItem(storageKey + '-account', account.id); } catch {}
+    showAccount(account);
+  });
+  document.querySelector('#sign-out').addEventListener('click', () => {
+    try { sessionStorage.removeItem(storageKey + '-account'); } catch {}
+    showAccount(null);
+  });
+  let restoredAccount;
+  try { restoredAccount = demoAccounts().get(sessionStorage.getItem(storageKey + '-account')); } catch {}
+  showAccount(restoredAccount);
+</script>
+</body>
+</html>
