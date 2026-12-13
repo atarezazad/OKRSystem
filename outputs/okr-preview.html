@@ -313,6 +313,14 @@
   .ring { width:48px; height:48px; font-size:12px; }
   .card-tool-buttons { display:grid; grid-template-columns:repeat(2,32px); gap:4px; }
   .card-tool-buttons button { padding:0; min-height:32px; font-size:16px; }
+  .route-status { font-weight:750; }
+  .route-on { color:#00694a; background:#e2f5e9; }
+  .route-off { color:#a02334; background:#fce7eb; }
+  .route-none { color:#56637a; background:#eef1f7; }
+  .assessment-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .assessment-fields { margin-block:12px; }
+  .assessment-fields textarea { width:100%; font:inherit; padding:7px; border:1px solid var(--border); border-radius:8px; }
+  .assessment-fields .choice { align-items:center; }
   .card-tool-buttons .reminder-due { background:#fff0c9; border-color:#d29934; }
   .card-title-line { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
   .card-timer { background:#dce6ff; border-radius:8px; padding:2px 8px; font-size:12px; }
@@ -325,6 +333,16 @@
     .card-tools { grid-column:1; grid-row:auto; justify-self:end; }
     .card-tool-buttons { grid-template-columns:repeat(4,32px); }
   }
+  .attachment-field { min-width:0; margin-block:8px; overflow-wrap:anywhere; }
+  .attachment-field input { width:100%; min-width:0; }
+  .card-downloads { display:grid; grid-template-columns:1fr 1fr; padding:6px 12px 0; }
+  .card-downloads .attachment-download {
+    display:grid; place-items:center; width:30px; min-height:28px; padding:0;
+    border-color:transparent; box-shadow:none; background:transparent;
+  }
+  .attachment-download:hover { background:#e9eff8; }
+  .objective-download { grid-column:1; justify-self:start; }
+  .meeting-download { grid-column:2; justify-self:end; }
   :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
   .company-chart, input[type="number"] { direction: ltr; }
 </style>
@@ -542,6 +560,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <p id="editor-message" role="status"></p>
     <div class="row">
       <button id="add-result" type="button">افزودن نتیجه کلیدی</button>
+      <div id="objective-attachment"></div>
       <div><button id="cancel" type="button">انصراف</button> <button id="save-objective" class="primary">ذخیره پیش‌نویس</button></div>
     </div>
   </form>
@@ -549,7 +568,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <section id="objectives" aria-label="اهداف"></section>
   </div>
   <section id="weekly-check-ins" class="card check-in-panel" aria-labelledby="check-in-heading">
-    <h2 id="check-in-heading"><i><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1"/></svg></i>گزارش‌های هفتگی پیشرفت</h2>
+    <h2 id="check-in-heading"><i><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1"/></svg></i>ارزیابی پیش از جلسه</h2>
     <div class="check-in-filters" role="group" aria-label="فیلتر گزارش‌ها">
       <label>جست‌وجوی گزارش‌ها <input id="check-in-search" type="search" placeholder="هدف، نتیجه کلیدی، مسئول…"></label>
       <label id="check-in-team-label">تیم <select id="check-in-team"><option value="">همه تیم‌ها</option></select></label>
@@ -925,15 +944,96 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return node;
   }
 
+  // Keep binary files outside the localStorage quota used by objective data.
+  let attachmentDatabase;
+  function openAttachmentDatabase() {
+    attachmentDatabase ??= new Promise((resolve, reject) => {
+      const request = indexedDB.open('okr-attachments', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('files');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }).catch(error => {
+      attachmentDatabase = undefined;
+      throw error;
+    });
+    return attachmentDatabase;
+  }
+
+  async function attachmentOperation(write, operation) {
+    const database = await openAttachmentDatabase();
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction('files', write ? 'readwrite' : 'readonly');
+      const request = operation(transaction.objectStore('files'));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  }
+
+  function attachmentField(title, reference) {
+    const wrapper = element('div', undefined, 'attachment-field');
+    const label = element('label', title);
+    const input = element('input');
+    input.type = 'file';
+    label.append(input);
+    wrapper.append(label, element('small', reference ? 'فایل فعلی: ' + reference.name : ''));
+    return wrapper;
+  }
+
+  async function prepareAttachment(file, errorTarget, submitButton) {
+    if (!file) return undefined;
+    submitButton.disabled = true;
+    try {
+      const reference = { key: crypto.randomUUID(), name: file.name };
+      await attachmentOperation(true, files => files.put(file, reference.key));
+      return reference;
+    } catch {
+      errorTarget.textContent = 'ذخیرهٔ پیوست ممکن نشد. فضای ذخیره‌سازی مرورگر را بررسی کنید و دوباره تلاش کنید.';
+      return null;
+    } finally {
+      submitButton.disabled = false;
+    }
+  }
+
+  function discardAttachment(reference) {
+    if (!reference) return;
+    attachmentOperation(true, files => files.delete(reference.key)).catch(() => {});
+  }
+
+  function attachmentButton(reference, title, className) {
+    const button = element('button', undefined, 'attachment-download ' + className);
+    button.type = 'button';
+    button.title = title + ' · ' + reference.name;
+    button.setAttribute('aria-label', button.title);
+    button.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>';
+    button.onclick = async () => {
+      try {
+        const file = await attachmentOperation(false, files => files.get(reference.key));
+        if (!file) throw new Error('Attachment unavailable');
+        const url = URL.createObjectURL(file);
+        const link = element('a');
+        link.href = url;
+        link.download = reference.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      } catch {
+        message.textContent = 'این پیوست در فضای ذخیره‌سازی این مرورگر در دسترس نیست.';
+      }
+    };
+    return button;
+  }
+
   function save() {
+    let persisted = false;
     message.classList.remove('weight-exceeded');
     try {
       localStorage.setItem(storageKey, JSON.stringify(objectives));
+      persisted = true;
       message.textContent = '';
     } catch {
       message.textContent = 'مرورگر نتوانست تغییرات را ذخیره کند. تغییرات فقط در این نشست در دسترس‌اند.';
     }
     render();
+    return persisted;
   }
 
   const measurement = entry => typeof entry === 'number' ? entry : entry?.value;
@@ -1126,20 +1226,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     ring.style.setProperty('--value', (progress * 100) + '%');
     frame.append(ring);
 
-    const [start, end] = Object.values(quarterBounds());
-    const date = selectedMeeting ? new Date(selectedMeeting + 'T12:00:00') : tehranToday();
-    const expected = Math.min(1, Math.max(0, (date - start) / (end - start)));
-    const onTrack = progress >= expected;
-    const status = onTrack ? 'در مسیر مناسب' : 'عقب از برنامه';
+    const assessment = meetingAssessment(objective, selectedMeeting);
+    const [face, status, statusStyle] = routeDisplay(assessment?.route);
     const due = cardNotes.some(note => note.objectiveId === objective.id && note.reminder &&
       note.date <= (selectedMeeting ?? dateKey(tehranToday())));
     const actions = [
-      ['▤', 'توضیحات هدف', () => showCardNotes(objective, false)],
-      [onTrack ? '☺' : '☹', status, () => {
-        showCardTool(status, objective);
-        cardToolBody.append(element('p', 'پیشرفت فعلی ' + percentLabel(Math.round(progress * 100)) +
-          ' · پیشرفت مورد انتظار بر اساس زمان سپری‌شدهٔ فصل ' + percentLabel(Math.round(expected * 100))));
-      }],
+      ['▤', 'توضیحات و موانع جلسه', () => showMeetingAssessment(objective, assessment)],
+      [face, status, () => showMeetingAssessment(objective, assessment)],
       ['🔔', due ? 'یادآوری جلسه · موعد رسیده' : 'یادآوری جلسه بعد', () => showCardNotes(objective, true)],
       ['⏱', 'شروع شمارش معکوس سه دقیقه', () => {
         cardTimers.set(timerKey, Date.now() + 180000);
@@ -1155,6 +1248,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       button.title = label;
       button.setAttribute('aria-label', label);
       button.onclick = action;
+      if (icon === face) {
+        button.dir = 'ltr';
+        button.classList.add('route-status', statusStyle);
+      }
       if (due && icon === '🔔') button.classList.add('reminder-due');
       buttons.append(button);
     }
@@ -1374,7 +1471,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       editorDialog.close();
       editingObjective = null;
     }
-    save();
+    if (save()) {
+      discardAttachment(objective.attachment);
+      for (const assessment of Object.values(objective.meetingAssessments ?? {})) {
+        discardAttachment(assessment.attachment);
+      }
+    }
   }
 
   function weeklyDates(start, weekday, count) {
@@ -1430,8 +1532,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const scheduled = weeklyDates(start, Number(weekdayField.value), 16).filter(isInQuarter).map(dateKey);
     const upcoming = scheduled.slice(0, meetingsToShow);
     document.querySelector('#more-meetings').hidden = scheduled.length <= meetingsToShow;
-    const historyDates = quarterObjectives().filter(canManage).flatMap(objective => objective.results
-      .flatMap(result => result.history.map(entry => entry.meeting).filter(Boolean)));
+    const historyDates = quarterObjectives().filter(canManage).flatMap(objective => [
+      ...Object.keys(objective.meetingAssessments ?? {}),
+      ...objective.results.flatMap(result => result.history.map(entry => entry.meeting).filter(Boolean))
+    ]);
     const past = [...new Set(historyDates)].filter(date => date < todayKey &&
       new Date(date + 'T12:00:00').getDay() === Number(weekdayField.value)).sort();
     if (reset || ![...past, ...upcoming].includes(selectedMeeting)) selectedMeeting = upcoming[0] ?? past.at(-1);
@@ -1472,6 +1576,72 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return !person || objective.results.some(result => responsibleKey(result.responsible) === person);
   }
 
+  function meetingAssessment(objective, meeting) {
+    return meeting ? objective.meetingAssessments?.[meeting] : undefined;
+  }
+
+  function routeDisplay(route) {
+    if (route === 'on') return [':)', 'در مسیر مناسب', 'route-on'];
+    if (route === 'off') return [':(', 'خارج از مسیر مناسب', 'route-off'];
+    return ['—', 'وضعیت ثبت نشده', 'route-none'];
+  }
+
+  function showMeetingAssessment(objective, assessment) {
+    showCardTool('ارزیابی پیش از جلسه', objective);
+    if (selectedMeeting) cardToolBody.append(element('p',
+      shortDate(new Date(selectedMeeting + 'T12:00:00')), 'muted'));
+    if (assessment) {
+      const [face, status, style] = routeDisplay(assessment.route);
+      const indicator = element('bdi', face);
+      indicator.dir = 'ltr';
+      const statusLine = element('p', status + ' ', 'route-status ' + style);
+      statusLine.append(indicator);
+      cardToolBody.append(statusLine);
+      for (const [label, value] of [['توضیحات کلی', assessment.summary], ['موانع و مشکلات', assessment.blockers]]) {
+        cardToolBody.append(element('h3', label), element('p', value || 'ثبت نشده', 'assessment-text'));
+      }
+    } else {
+      cardToolBody.append(element('p', 'برای این هدف در جلسهٔ انتخاب‌شده ارزیابی ثبت نشده است.'));
+    }
+    const notes = cardNotes.filter(note => note.objectiveId === objective.id && !note.reminder);
+    if (notes.length) {
+      const history = element('details');
+      history.append(element('summary', 'توضیحات قبلی کارت'));
+      for (const note of notes) history.append(element('strong', note.author), element('p', note.text, 'assessment-text'));
+      cardToolBody.append(history);
+    }
+  }
+
+  function assessmentFields(assessment) {
+    const fields = element('fieldset', undefined, 'assessment-fields');
+    fields.append(element('legend', 'ارزیابی کیفی'));
+    for (const [key, title] of [['summary', 'توضیحات کلی'], ['blockers', 'موانع و مشکلات']]) {
+      const label = element('label', title);
+      const input = element('textarea');
+      input.name = key;
+      input.rows = 2;
+      input.maxLength = 2000;
+      input.value = assessment?.[key] ?? '';
+      label.append(input);
+      fields.append(label);
+    }
+    fields.append(element('p', 'وضعیت مسیر'));
+    for (const route of ['on', 'off']) {
+      const [face, status, style] = routeDisplay(route);
+      const label = element('label', undefined, 'choice');
+      const radio = element('input');
+      radio.type = 'radio';
+      radio.name = 'route';
+      radio.value = route;
+      radio.checked = assessment?.route === route;
+      const indicator = element('bdi', face, 'route-status ' + style);
+      indicator.dir = 'ltr';
+      label.append(radio, indicator, status);
+      fields.append(label);
+    }
+    return fields;
+  }
+
   function meetingUpdateCount(objective, meeting) {
     return objective.results.filter(result => result.history.some(entry => entry.meeting === meeting)).length;
   }
@@ -1479,7 +1649,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function matchesCheckInFilters(objective, meeting, query, team, status) {
     if (team && teamKey(objective.team) !== team) return false;
     if (!matchesObjectiveSearch(objective, query)) return false;
-    const updated = meetingUpdateCount(objective, meeting) === objective.results.length;
+    const updated = meetingUpdateCount(objective, meeting) === objective.results.length &&
+      Boolean(meetingAssessment(objective, meeting)?.route);
     return status === 'all' || updated === (status === 'done');
   }
 
@@ -1522,9 +1693,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         update.append(label);
         return { result, input };
       });
-      update.append(element('button', 'ذخیره گزارش جلسه', 'primary'));
-      update.addEventListener('submit', event => {
+      const assessment = meetingAssessment(objective, meeting);
+      const fileField = attachmentField('پیوست ارزیابی جلسه', assessment?.attachment);
+      const submit = element('button', 'ذخیره ارزیابی', 'primary');
+      update.append(assessmentFields(assessment), fileField, submit);
+      update.addEventListener('submit', async event => {
         event.preventDefault();
+        const file = fileField.querySelector('input').files[0];
+        const attachment = file ? await prepareAttachment(file, checkInStatus, submit) : undefined;
+        if (attachment === null) return;
+        if (file && !update.isConnected) {
+          discardAttachment(attachment);
+          return;
+        }
         let changed = false;
         for (const { result, input } of measurements) {
           if (!Number.isFinite(input.valueAsNumber)) continue;
@@ -1534,8 +1715,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           result.history.push({ value: input.valueAsNumber, meeting });
           changed = true;
         }
-        if (changed) save();
-        checkInStatus.textContent = changed ? 'گزارش جلسه ذخیره و پیشرفت شرکت دوباره محاسبه شد.' : 'برای به‌روزرسانی پیشرفت، مقدار جدید را وارد کنید.';
+        const data = new FormData(update);
+        const evaluation = {
+          summary: data.get('summary').trim(),
+          blockers: data.get('blockers').trim(),
+          route: data.get('route') ?? ''
+        };
+        const evaluationAttachment = attachment ?? assessment?.attachment;
+        if (evaluationAttachment) evaluation.attachment = evaluationAttachment;
+        if ((assessment || Object.values(evaluation).some(Boolean)) &&
+            JSON.stringify(assessment) !== JSON.stringify(evaluation)) {
+          objective.meetingAssessments ??= {};
+          objective.meetingAssessments[meeting] = evaluation;
+          changed = true;
+        }
+        if (changed) {
+          if (save() && attachment) discardAttachment(assessment?.attachment);
+          updateMeetingDates();
+        }
+        checkInStatus.textContent = changed ? 'ارزیابی جلسه ثبت شد.' : 'تغییری برای ذخیره وجود ندارد.';
       });
       checkInResults.append(update);
     }
@@ -1707,6 +1905,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (!visible.length) list.append(element('p', 'هدفی با این فیلترها پیدا نشد.', 'muted'));
     for (const objective of visible) {
       const card = element('article', undefined, 'card');
+      const meetingFile = meetingAssessment(objective, selectedMeeting)?.attachment;
+      if (objective.attachment || meetingFile) {
+        const downloads = element('div', undefined, 'card-downloads');
+        if (objective.attachment) downloads.append(attachmentButton(objective.attachment, 'دانلود پیوست هدف', 'objective-download'));
+        if (meetingFile) downloads.append(attachmentButton(meetingFile, 'دانلود پیوست جلسه', 'meeting-download'));
+        card.append(downloads);
+      }
       card.id = 'objective-' + objective.id;
       card.tabIndex = -1;
       const heading = element('div', undefined, 'objective-heading');
@@ -2029,6 +2234,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
   function openObjective(level, objective = null) {
     editingObjective = objective;
+    document.querySelector('#objective-attachment').replaceChildren(
+      attachmentField('پیوست هدف', objective?.attachment));
     form.reset();
     form.elements.team.replaceChildren(new Option('انتخاب تیم', ''));
     for (const [id, name] of teamDirectory()) form.elements.team.add(new Option(name, id));
@@ -2061,7 +2268,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     document.querySelector('#' + id).addEventListener('click', () => editorDialog.close());
   }
   document.querySelector('#add-result').addEventListener('click', () => addResult());
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     editorMessage.classList.remove('weight-exceeded');
     const title = form.elements.title.value.trim();
@@ -2100,16 +2307,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       showWeightTotal(editorMessage, 'وزن نتایج کلیدی', totalWeight(results));
       return;
     }
+    const previousAttachment = editingObjective?.attachment;
+    const file = form.querySelector('#objective-attachment input').files[0];
+    const destination = editingObjective;
+    const period = { year: selectedYear, quarter: selectedQuarter };
+    const attachment = file ? await prepareAttachment(file, editorMessage, document.querySelector('#save-objective')) : undefined;
+    if (attachment === null) return;
+    if (file && (!editorDialog.open || editingObjective !== destination)) {
+      discardAttachment(attachment);
+      return;
+    }
     for (const result of results) result.id ??= nextId++;
     const changes = { title, level, team, companyResultIds, shared: form.elements.shared.checked, results };
-    if (editingObjective) {
-      Object.assign(editingObjective, changes);
+    if (attachment) changes.attachment = attachment;
+    if (destination) {
+      Object.assign(destination, changes);
     } else {
-      objectives.unshift({ ...changes, id: nextObjectiveId++, year: selectedYear, quarter: selectedQuarter, published: false });
+      objectives.unshift({ ...changes, id: nextObjectiveId++, ...period, published: false });
       resetFilters();
     }
     editorDialog.close();
-    save();
+    if (save() && attachment) discardAttachment(previousAttachment);
   });
   const years = [...new Set([currentPeriod.year - 1, currentPeriod.year, currentPeriod.year + 1,
     ...objectives.map(objective => objective.year)])].sort((a, b) => b - a);
